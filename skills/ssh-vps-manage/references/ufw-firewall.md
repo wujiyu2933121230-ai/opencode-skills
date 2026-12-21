@@ -65,7 +65,7 @@ apt-get update -qq && apt-get install -y ufw
 
 1. 先查出当前 SSH 端口（每台端口不同，见 vps.config 或 `sshd -T`）：`sshd -T | awk 'tolower($1)=="port"{print $2}'`
 2. **先放行 SSH 端口**：`ufw allow <port>/tcp`
-3. 如需 Web：`ufw allow 80,443/tcp`（80/443 各放行一次：`ufw allow 80/tcp && ufw allow 443/tcp`）
+3. 如需 Web：`ufw allow 80/tcp && ufw allow 443/tcp`（或一条 `ufw allow 80,443/tcp`，等价）
 4. 再开启：`ufw --force enable`
 5. **用全新连接复验 SSH 仍能登录**（不要依赖复用连接）：通过本 skill 新开/探测，或本地 `ssh -o ControlMaster=no -o ControlPath=none ...`；确认成功才算完成。
 6. 报结果时给出 `ufw status verbose` 和当前 SSH 端口。
