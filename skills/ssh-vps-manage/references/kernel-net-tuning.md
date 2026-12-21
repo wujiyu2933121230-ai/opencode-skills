@@ -40,7 +40,7 @@ dmesg -T | grep -iE 'time wait bucket|orphan|conntrack'
 - 默认路由 `initcwnd/initrwnd 32` → 小请求首包多 22 个 MSS，微弱正收益，留删皆可。
 - 其余（`tcp_tw_reuse`、`tcp_fastopen=3`、`tcp_slow_start_after_idle=0`、`vm.dirty_ratio`、`kernel.numa_balancing=0`）边际或纯装饰；`numa_balancing=0` 在单 NUMA 机器上没有任何作用。当前 `bbr-tuning` 的 11 行配置仍带了 `tcp_fastopen=3`、`tcp_slow_start_after_idle=0` 等边际项，属无害但不是主收益；核心永远是 bbr + fq + 缓冲上限。
 - `tcp_max_tw_buckets` 不属于装饰：内核按内存自算（常见机器 26 万量级），脚本常把它写死成 65536。短连接密集型代理（订阅刷新、每次握手一个 TIME_WAIT）会撞上限并直接丢连接。判据 `nstat -az | grep TCPTimeWaitOverflow` 与 `ss -tan state time-wait | wc -l`；即便当下为 0 也要写回默认量级而不是留一个更小的值——这条属于「不动没事、动了变坏」。
-- DNS 常被算进同一个「优化」包里：`ping` 只能粗筛，真实排名要在**持久 DoT 连接上**测稳态查询延迟——`ping` 12ms 的上游实际查询常见 19–43ms（解析器排队），同城 `ping` 0.8ms 的查询 0–3ms。方法与脚本见 `references/dns-resolver-tuning.md`。DoT 只影响宿主机自身解析，不改变走代理的客户端 DNS，答的时候必须分清这两件事。
+- DNS 不属于内核网络调优包：系统 DNS 走固定策略（主 Cloudflare + 备 Google），见 `references/vps-dns-ipv6.md`。DNS 只影响宿主机自身解析，不改变走代理的客户端 DNS，答的时候必须分清这两件事。
 
 ### 换内核装 BBRv3 值不值
 
@@ -99,5 +99,5 @@ dmesg -T | grep -iE 'time wait bucket|orphan|conntrack'
 
 - **`tcp_max_tw_buckets` 曾被旧脚本写死成 5000/8192**，多台机器实测都低于内核默认量级，还曾出现 `TCPTimeWaitOverflow` 计数增长（真实丢连接）；应恢复内核默认量级（约 262144）或按内存自算。
 - **端口保留**：把当前 ≥1024 的监听端口写进 `net.ipv4.ip_local_reserved_ports`，避免临时端口占住服务端口导致「偶发一个节点起不来」。
-- **缓冲 / DNS 上游按实测驱动**，不手写固定三家；DNS 选优口径见 `references/dns-resolver-tuning.md`。
+- **缓冲上限按实测驱动**；DNS 上游走固定策略（主 Cloudflare + 备 Google），见 `references/vps-dns-ipv6.md`。
 - **限速与 fq 恢复脚本互斥**：任何开机 `tc qdisc replace dev X root fq` 都要先 `tc qdisc show dev X`，root qdisc 已是 htb/tbf 就跳过，否则重启会把限速静默抹平。

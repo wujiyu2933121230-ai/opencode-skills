@@ -135,7 +135,6 @@ bash "$VPS_SH" rm <alias>                                            # 仅从本
 - 单点 HTTPS 延迟与边缘节点判定 → `references/endpoint-latency.md`
 - 内核网络参数（BBR/fq/sysctl 缓冲区）要不要动、BDP 判定、`sysctl.d` 加载顺序 → `references/kernel-net-tuning.md`
 - 机器级限速 htb + fq、root qdisc 所有权与开机恢复冲突 → `references/net-shaping.md`；口速实测 `scripts/portspeed.sh`
-- 宿主 DNS 上游选型与 systemd-resolved 生效验收 → `references/dns-resolver-tuning.md`；批量基准 `scripts/dnsbench.py`
 - 对外暴露面实测与云安全组/容器端口三层取证 → `references/exposure-audit.md`
 - 安防验收：报“已加固”前用全新连接复验，并实测密码登录应得到 `Permission denied (publickey)` → `references/security-audit.md`
 
