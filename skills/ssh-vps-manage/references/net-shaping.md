@@ -44,12 +44,12 @@ tc qdisc add dev eth0 parent 1:10 handle 100: fq maxrate Xmbit
 - root qdisc 只有一个。读 `tc qdisc show dev X` 的 root 类型：`fq|fq_codel|pfifo_fast|noqueue|mq` 才算内核默认、可以接管；遇到别人的 `htb`/`tbf`（典型是代理面板下发的限速）必须先拒绝，`--force` 才覆盖。
 - 与 sysctl 调优不冲突：`net.core.default_qdisc=fq` 只影响新建队列，不会改写已存在的 root qdisc。
 - 和面板的 per-user 限速互斥：两层 htb 不是取较小值，而是互相顶掉，面板上的数字随之失真。要限速只在一个地方做。
-- **反过来也成立：别人的「开机恢复」会静默拆掉你的限速。** 调优脚本生成的 `/usr/local/bin/tcp-tune-apply.sh` 常是无条件 `tc qdisc replace dev $dev root fq`，由 oneshot 单元在开机执行——手装的 htb 每次重启都被换回 fq，表现是「设过的限速过几天自己没了」。接管前先 `grep -n 'root fq' /usr/local/bin/*apply*.sh` 与 `systemctl cat '*persist*'`，给那行加护栏（`_rt=$(tc qdisc show dev "$dev" | awk '$1=="qdisc"{for(i=1;i<=NF;i++) if($i=="root"){print $2; exit}}'); case "$_rt" in htb|tbf) continue;; esac`），原文件备份成 `.bak.<时间戳>`。
-- **接管别人的 htb 要连它的 state 一起处理。** 菜单式限速脚本的归属记录可能是 `/var/lib/vps-tools/tc-fq.state`（DEV/RATE/BURST/FORCE），而且**没有对应的 systemd 单元**——即那份限速本来就不持久。`--force` 覆盖后把旧 state 改名 `.bak`，否则原工具仍认为自己拥有该设备，下次被调用时会去删「它的」队列，连带删掉你的。
+- **反过来也成立：别人的「开机恢复」会静默拆掉你的限速。** 某些调优脚本生成的 `/usr/local/bin/*-apply.sh` 常是无条件 `tc qdisc replace dev $dev root fq`，由 oneshot 单元在开机执行——手装的 htb 每次重启都被换回 fq，表现是「设过的限速过几天自己没了」。接管前先 `grep -n 'root fq' /usr/local/bin/*apply*.sh` 与 `systemctl cat '*persist*'`，给那行加护栏（`_rt=$(tc qdisc show dev "$dev" | awk '$1=="qdisc"{for(i=1;i<=NF;i++) if($i=="root"){print $2; exit}}'); case "$_rt" in htb|tbf) continue;; esac`），原文件备份成 `.bak.<时间戳>`。
+- **接管别人的 htb 要连它的 state 一起处理。** 菜单式限速脚本的归属记录一般是 `/var/lib/` 下的状态文件（如 `.../tc-fq.state`，记 DEV/RATE/BURST/FORCE；以脚本内容和 `systemctl cat` 为准），而且**常常没有对应的 systemd 单元**——即那份限速本来就不持久。`--force` 覆盖后把旧 state 改名 `.bak`，否则原工具仍认为自己拥有该设备，下次被调用时会去删「它的」队列，连带删掉你的。
 
 ## 5. 持久化与还原
 
-- 本机**没有** `/var/lib/net-limit/state` 这类限速状态文件；现存的固定快照路径是 `/var/lib/tcp-tune/last`（调优脚本的快照目录，每台覆盖写、不堆时间戳，供事务回滚用）。限速本身默认不持久化，要开机保留就自己写一个 oneshot 单元：`ExecStart=<bin> _boot` 读状态重放，`ExecStop=<bin> remove --keep-state`。
+- 限速默认不持久化（除非原工具自带状态文件 + 开机单元）：要开机保留就自己写一个 oneshot 单元：`ExecStart=<bin> _boot` 读状态重放，`ExecStop=<bin> remove --keep-state`。动手前先看 `/var/lib/` 下有没有现成的限速状态/快照文件，别覆盖别人的。
 - `remove` 要把 ingress qdisc 与 ifb0 一起删掉、root 换回 `fq`、并 disable 单元；只删 htb 会留下一个空的 ingress 钩子。
 
 ## 6. 脚本坑
