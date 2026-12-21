@@ -121,7 +121,6 @@ bash "$VPS_SH" rm <alias>                                            # 仅从本
 ## 专题参考（`references/`）
 
 - 安全巡检、fail2ban 日志核验与假活排查、成段封禁持久化、`authorized_keys` 白名单清理 → `references/security-audit.md`
-- 裸奔机器补 INPUT 防火墙：自定义链、看门狗防锁死、refused/超时差分验收、持久化 → `references/firewall-apply.md`
 - 批量无交互 `apt-get upgrade`、自动安全更新、磁盘清理与 `.sql` 备份归档 → `references/maintenance.md`
 - 资源画像、时序负载分析与 `probe-resource-stats.py` → `references/resource-profiling.md`
 - 跳板机 / ProxyJump / `ProxyCommand` 与“跳板配了但连不上”的三层排查 → `references/jump-host.md`
