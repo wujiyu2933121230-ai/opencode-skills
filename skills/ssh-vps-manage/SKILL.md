@@ -61,6 +61,7 @@ bash "$VPS_SH" migrate                                               # 迁移旧
 bash "$VPS_SH" rm <alias>                                            # 仅从本地 vps.config 移除别名（不动远端机器）
 ```
 
+- **改远端复杂配置走 pull → 本地 patch → `push --check`**（严禁远端 `sed` 拼接或无校验整文件覆写）：`--check` 示例——nginx `nginx -t`（容器内 `docker exec openresty openresty -t`）、xray `xray run -test -config /etc/xray/config.json`、compose `docker compose -f <file> config >/dev/null`、sshd `sshd -t`。`pull` 首次生成 `<local_path>.bak` 且后续不覆盖；`push` 覆盖前在远端留 `.bak.<时间戳>`，`--check` 非零或传输中断立即用备份恢复（新建文件则删除）。
 - **多行远端脚本**：复杂命令避免单行嵌套引号，改用 `scripts/ssh-vps-run.sh <alias> <<'REMOTE' ... REMOTE`（交互终端带命令时自动加 `-t`）。
 - **远端盘点先 `ls` 再 `cat`**：不要直接对目录或通配符 `cat`，可能把 ELF 二进制灌进上下文；先分辨文本配置（`.env`/`.json`/`.yaml`/`.service`）再点名读取。
 - **`REMOTE` heredoc 内不要再嵌套第二层 heredoc**：会静默截断；多步部署脚本先本地 `write_file` 落盘后 `bash -s` 直灌执行，并核对目标别名的 `Host` 全称。
@@ -122,10 +123,8 @@ bash "$VPS_SH" rm <alias>                                            # 仅从本
 
 - 安全巡检、fail2ban 日志核验与假活排查、成段封禁持久化、`authorized_keys` 白名单清理 → `references/security-audit.md`
 - 批量无交互 `apt-get upgrade`、自动安全更新、磁盘清理与 `.sql` 备份归档 → `references/maintenance.md`
-- 资源画像、时序负载分析与 `probe-resource-stats.py` → `references/resource-profiling.md`
 - 跳板机 / ProxyJump / `ProxyCommand` 与“跳板配了但连不上”的三层排查 → `references/jump-host.md`
 - 客户端私钥体检与修复（权限、尾部换行/CRLF/编码、指纹反查、滞留连接清理） → `references/client-key-repair.md`；脚本 `scripts/keyfile-doctor.sh`
-- 远端复杂文件 `pull` / 本地 `patch` / `push --check` 自动回滚与多行脚本执行 → `references/remote-edit.md`
 - 主机报错只读诊断（负载/OOM/failed unit/journal 聚合）、状态快照 → `references/host-health-check.md`；脚本 `scripts/host-status-snapshot.sh`
 - 时钟同步故障（`timedatectl`/`chronyc`、UDP 123 被封锁、NTS over TCP 4460） → `references/clock-sync.md`
 - 失联 / 单协议族不通 / IP 被墙的分级排查与对照组取证 → `references/unreachable-host-triage.md`

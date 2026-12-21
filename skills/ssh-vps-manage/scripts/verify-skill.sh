@@ -11,7 +11,6 @@ SCRIPT_DIR="$(cd "$(dirname "$0")" && pwd)"
 VPS_SH="$SCRIPT_DIR/ssh-vps.sh"
 VPS_RUN="$SCRIPT_DIR/ssh-vps-run.sh"
 VPS_DOCKER_TEST="$SCRIPT_DIR/test-in-docker.sh"
-PROBE_PY="$SCRIPT_DIR/probe-resource-stats.py"
 
 passed=0
 failed=0
@@ -80,7 +79,6 @@ assert_ok "syntax: verify-skill.sh"  bash -n "$0"
 if [[ -f "$VPS_DOCKER_TEST" ]]; then
   assert_ok "syntax: test-in-docker.sh" bash -n "$VPS_DOCKER_TEST"
 fi
-assert_ok "syntax: probe-resource-stats.py" env PYTHONPYCACHEPREFIX="$OFFLINE_DIR/pycache" python3 -m py_compile "$PROBE_PY"
 
 (
   export HOME="$OFFLINE_DIR/home"
