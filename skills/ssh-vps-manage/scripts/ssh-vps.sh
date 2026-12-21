@@ -16,7 +16,7 @@ CONTROL_PATH_PATTERN="${VPS_CONTROL_PATH:-~/.ssh/sockets/%r@%h:%p}"
 MANAGER_TAG="# SSH_VPS_MANAGE"
 DEFAULT_USER="${VPS_DEFAULT_USER:-root}"
 DEFAULT_PORT="${VPS_DEFAULT_PORT:-22}"
-# 'port' 命令省略端口时在 20000-32767 随机生成（VPS_HARDEN_PORT 可覆盖，或命令行显式指定）
+# 'port' 命令省略端口时在 20000-29999 随机生成（避开 32768+ 临时端口池、K8s NodePort 30000-32767 与常见服务端口；VPS_HARDEN_PORT 可覆盖，或命令行显式指定）
 # 'lock' / 'port' 远端自动回滚超时秒数（默认 180 秒）
 ROLLBACK_TIMEOUT="${VPS_ROLLBACK_TIMEOUT:-180}"
 
@@ -43,7 +43,7 @@ Notes:
   - Per-host keys (new aliases): ${KEYS_DIR}/<alias>   (override: VPS_KEYS_DIR)
   - Default user: ${DEFAULT_USER}   (override: VPS_DEFAULT_USER)
   - Connect port default: ${DEFAULT_PORT}   (override: VPS_DEFAULT_PORT, or per-alias --port)
-  - 'port' target: omit newport -> random high port 20000-32767 (override VPS_HARDEN_PORT or pass explicit newport)
+  - 'port' target: omit newport -> random high port 20000-29999 (excludes common service ports and 30000-32767; override VPS_HARDEN_PORT or pass explicit newport)
   - Rollback watchdog timeout: ${ROLLBACK_TIMEOUT}s   (override: VPS_ROLLBACK_TIMEOUT)
   - Password should come from --password-stdin or \$VPS_SSH_PASSWORD (avoids ps/history exposure; --password kept for compatibility)
   - Managed entries are written into ${SSH_CONFIG} (main file: ${SSH_MAIN_CONFIG}) with per-alias ControlMaster
@@ -93,10 +93,14 @@ new_alias_keypair() {
 }
 
 random_high_port() {
+  # 20000-29999：避开 32768+ 临时端口池、K8s NodePort 30000-32767，以及区间内常见服务端口
   local p
   while :; do
-    p=$(python3 -c 'import random; print(random.randint(20000, 32767))' 2>/dev/null || echo 0)
-    if [[ "$p" =~ ^[0-9]+$ ]] && [ "$p" -ge 20000 ] && [ "$p" -le 32767 ]; then
+    p=$(python3 -c 'import random; print(random.randint(20000, 29999))' 2>/dev/null || echo 0)
+    if [[ "$p" =~ ^[0-9]+$ ]] && [ "$p" -ge 20000 ] && [ "$p" -le 29999 ]; then
+      case "$p" in
+        20000|2222|2375|2376|2379|2380|25565|27017) continue ;;
+      esac
       printf '%s' "$p"
       return 0
     fi
@@ -919,7 +923,7 @@ REMOTE
 port_cmd() {
   local target="${1:-}" newport="${2:-}"
   if [[ -z "$target" ]]; then
-    echo "Usage: $SCRIPT_NAME port <alias> [newport]   (省略 newport 则随机高端口 20000-32767)" >&2
+    echo "Usage: $SCRIPT_NAME port <alias> [newport]   (省略 newport 则随机高端口 20000-29999)" >&2
     exit 2
   fi
 

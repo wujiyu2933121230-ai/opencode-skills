@@ -104,12 +104,13 @@ else
   printf "  FAIL  isolated init-key + add\n"
 fi
 
-assert_ok "random high port range (20000-32767)" env HOME="$OFFLINE_DIR/home" SSH_VPS_NO_MAIN=1 \
+assert_ok "random high port range (20000-29999, exclusions)" env HOME="$OFFLINE_DIR/home" SSH_VPS_NO_MAIN=1 \
   bash -c '
     source "$1" || exit 1
     for _ in $(seq 1 200); do
       p=$(random_high_port) || exit 1
-      [[ "$p" =~ ^[0-9]+$ ]] && (( p >= 20000 && p <= 32767 )) || { echo "bad:$p"; exit 1; }
+      [[ "$p" =~ ^[0-9]+$ ]] && (( p >= 20000 && p <= 29999 )) || { echo "bad:$p"; exit 1; }
+      case "$p" in 20000|2222|2375|2376|2379|2380|25565|27017) echo "excluded:$p"; exit 1 ;; esac
     done
   ' _ "$VPS_SH"
 

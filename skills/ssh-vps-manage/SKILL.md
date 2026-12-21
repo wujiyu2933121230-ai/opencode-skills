@@ -16,7 +16,7 @@ metadata:
 
 **密钥与端口约定**
 - **每台独立密钥**：新别名由 `add` 自动生成独立 ed25519 密钥 `~/.ssh/vps-keys/<alias>`，该别名块的 `IdentityFile` 指向它；不要让多台机器共用同一把新密钥。已有别名如果已有旧共享密钥（默认 `~/.ssh/vps`，可以用 `VPS_KEY_PATH` 改），会继续兼容使用，建议逐台轮换到独立密钥。
-- **端口不固定**：每台端口记录在 `vps.config` 的 `Port` 字段。`port <alias>` 省略新端口时会在 **20000–32767** 中随机生成（避开 Linux 默认临时端口池 32768–60999，并避开常见服务端口），不通会自动回滚。
+- **端口不固定**：每台端口记录在 `vps.config` 的 `Port` 字段。`port <alias>` 省略新端口时会在 **20000–29999** 中随机生成（避开 Linux 临时端口池 32768–60999、K8s NodePort 30000–32767 段，以及 20000/2222/2375/2376/2379/2380/25565/27017 这几个常见服务端口），不通会自动回滚。
 - 新别名 `add` 不带密码时只生成密钥不下发；需要用 `sync-key --password-stdin` 下发，或手动把 `~/.ssh/vps-keys/<alias>.pub` 追加到目标机。同一台机器的多个别名各自有独立密钥，不会互相继承登录权限。
 
 ## 子模块参考
@@ -54,7 +54,7 @@ bash "$VPS_SH" status [alias|--all]                                  # 单机或
 bash "$VPS_SH" info <alias>                                          # 采集系统/内核/CPU/内存/磁盘/IP/Uptime
 bash "$VPS_SH" connect <alias> "uname -a"                            # 执行命令（亦可简写 bash "$VPS_SH" <alias>）
 bash "$VPS_SH" lock <alias>                                          # 关闭密码认证（含回滚看门狗与全新连接复验）
-bash "$VPS_SH" port <alias> [newport]                                # 平滑切换 SSH 端口（省略则随机 20000–32767，不通自动回滚）
+bash "$VPS_SH" port <alias> [newport]                                # 平滑切换 SSH 端口（省略则随机 20000–29999，不通自动回滚）
 bash "$VPS_SH" pull <alias> <remote_path> [local_path]               # 拉取文件至本地暂存（保留初始 .bak）
 bash "$VPS_SH" push <alias> <local_path> <remote_path> --check '<cmd>' # 远端备份后覆盖并校验，失败自动恢复
 bash "$VPS_SH" migrate                                               # 迁移旧全局 Host * 复用为每别名独立块
