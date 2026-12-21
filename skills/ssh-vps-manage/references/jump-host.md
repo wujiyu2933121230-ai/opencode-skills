@@ -55,18 +55,15 @@ ssh -o "ProxyCommand=ssh -F /dev/null -o ControlMaster=no -o ControlPath=none -o
    才算「链路可达」。卡在 `Connection timed out during banner exchange` 且跳板侧日志里能看到目标来源 IP 连着又断，说明 TCP 到手但握手被杀（中间设备/IP 级限速），不是密钥问题——先换端口或换路径，别反复重试烧连接。
 3. **两端 sshd 策略层**：跳板与目标各跑 `sshd -T | grep -iE 'allowtcpforwarding|permitopen|gatewayports'`，两端都要 `allowtcpforwarding yes`。`permitopen` 只约束 `-L` 本地转发，**不影响 `-W` 搭桥**；`gatewayports` 是反向转发开关，与 ProxyJump 无关——不要把这两项当成故障点。
 
-- **客户端报“半开连接 / 正在重连”的判读顺序**：这是客户端自己判的超时，不代表目标机挂了。① 目标机 `uptime` 与 `ss -ltnp | grep <port>` 正常，先排除服务端故障；② 跳板机上看 `ss -tn | grep <port>` 的来源 IP 会话状态、`pgrep -af 'sshd: \[accepted\]'` 数未认证进程；③ `ss -tin` 看这些连接是否停在 `bytes_sent:1701`——1701 字节 = banner 与 KEXINIT 已交换完、后续 KEX 包到不了，说明**认证阶段卡死**而不是链路不通；④ `journalctl -u ssh | grep -c 'past MaxStartups'`，`maxstartups 10:30:100` 下第 11 个未认证连接被直接丢，形成“越连越连不上”的正反馈。**最常见的根因是刚改过登录授权表、客户端那把钥匙已不在表里**（参见 `references/security-audit.md` 的「清理授权条目之前先按登录日志归因归属」）：先回看本机最近动过的登录配置，再拿日志里 `Accepted publickey … SHA256:<fp>` 的指纹与表现存条目的指纹对齐，而不是先去查线路。同时查 `fail2ban-client status sshd` 的封禁列表——客户端不停止重试很容易把自己的出口 IP 摔进黑名单（`nft list ruleset` 里能看到被 reject 的包计数），封了就 `unbanip`，并判断是否要把它加进 `ignoreip`。
+- **客户端报“半开连接 / 正在重连”**：这是客户端自判的超时，不代表目标机挂了。完整判读顺序（`bytes_sent:1701`、`MaxStartups`、指纹对齐、fail2ban 封禁）见 `references/client-key-repair.md`；跳板场景下先在跳板机上 `ss -tn | grep ':<SSH端口>'` 与 `pgrep -fc 'sshd: \[accepted\]'` 看是不是滞留连接把名额占了。
 
 ### 跳板机未认证连接堆积会拖垮正常登录
 
-跳板机上滞留的 `sshd: [accepted]`（未完成认证）进程会占 `MaxStartups` 名额，属于自伤式故障：某台客户端的密钥失效后会不停重试，几条残连接就能把跳板连接名额吃不干净。现场取证：
+滞留的 `sshd: [accepted]`（未完成认证）会占 `MaxStartups` 名额（默认 `10:30:100`，未认证满 10 个开始丢），某客户端密钥失效后不停重试就能把跳板名额吃干净。取证与只清未认证连接的处置见 `references/client-key-repair.md`「清理滞留连接」；跳板上额外用这条找重试来源：
+
 ```bash
 ss -tn | grep ':${SSH_PORT:-22}' | awk '{print $5}' | cut -d: -f1 | sort | uniq -c | sort -rn | head
-pgrep -af 'sshd: \[accepted\]' | wc -l
-for p in $(pgrep -f 'sshd: \[accepted\]'); do ps -o pid=,etime= -p $p; done
-sshd -T | grep -E 'maxstartups|logingracetime'
 ```
-处置：先修根因（恢复对方的登录凭据），再考虑清理滞留进程——只清理停在 accepted 且存活时长超过 `LoginGraceTime` 的，**不动带 `[net]` 且已有正向数据流的会话**。清完复验 `ss -tn | grep ':${SSH_PORT:-22}' | wc -l` 下降且新连接能完成认证。
 
 ### 跳板不要求搬密钥
 
