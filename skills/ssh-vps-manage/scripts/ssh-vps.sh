@@ -333,6 +333,12 @@ def write_utf8(path, text):
     with open(path, "w", encoding="utf-8", errors="surrogateescape", newline="") as f:
         f.write(text)
 
+def write_match(path, text, orig):
+    # 原文件是 CRLF 就整体写回 CRLF，避免追加的别名块与原有行混用换行
+    if "\r\n" in orig:
+        text = re.sub(r"(?<!\r)\n", "\r\n", text)
+    write_utf8(path, text)
+
 MARKER_BEGIN = "# SSH_VPS_MANAGE BEGIN "
 MARKER_END = "# SSH_VPS_MANAGE END "
 CTRL_KEYS = {"controlmaster", "controlpath", "controlpersist"}
@@ -428,15 +434,16 @@ if op == "ensure-include":
                 ins = True
         if not ins:
             out.insert(0, target_ln + "\n")
-        write_utf8(main, "".join(out).rstrip("\n") + "\n")
+        write_match(main, "".join(out).rstrip("\n") + "\n", text)
         main.chmod(0o600)
 
 elif op == "migrate":
     p, ctrl_path = Path(sys.argv[2]), sys.argv[3]
     if p.exists():
-        out = migrate_lines(read_utf8(p).splitlines(keepends=True), ctrl_path)
-        cleaned = re.sub(r"\n{3,}", "\n\n", "".join(out)).strip("\n")
-        write_utf8(p, (cleaned + "\n") if cleaned else "")
+        orig = read_utf8(p)
+        out = migrate_lines(orig.splitlines(keepends=True), ctrl_path)
+        cleaned = re.sub(r"(?:\r?\n){3,}", "\n\n", "".join(out)).strip("\r\n")
+        write_match(p, (cleaned + "\n") if cleaned else "", orig)
         p.chmod(0o600)
 
 elif op in ("remove", "upsert"):
@@ -447,7 +454,8 @@ elif op in ("remove", "upsert"):
             if b["alias"] == alias:
                 existing_custom = b["custom"]
                 break
-    lines = read_utf8(p).splitlines(keepends=True) if p.exists() else []
+    orig = read_utf8(p) if p.exists() else ""
+    lines = orig.splitlines(keepends=True)
     if op == "upsert":
         lines = migrate_lines(lines, sys.argv[8])
     out, i = [], 0
@@ -468,7 +476,7 @@ elif op in ("remove", "upsert"):
             continue
         out.append(lines[i])
         i += 1
-    text = re.sub(r"\n{3,}", "\n\n", "".join(out)).strip("\n")
+    text = re.sub(r"(?:\r?\n){3,}", "\n\n", "".join(out)).strip("\r\n")
     if op == "upsert":
         host, user, port, key_path, ctrl_path, is_mac, kh, jump = sys.argv[4:12]
         if jump:
@@ -499,7 +507,7 @@ elif op in ("remove", "upsert"):
         blk.extend(["  ServerAliveInterval 30", f"{MARKER_END}{alias}"])
         block_text = "\n".join(blk)
         text = (text + "\n\n" + block_text) if text else block_text
-    write_utf8(p, (text + "\n") if text else "")
+    write_match(p, (text + "\n") if text else "", orig)
     p.chmod(0o600)
 
 elif op == "list":
