@@ -20,7 +20,7 @@ Host Jump-Node
   HostName <jump_ip>
   Port <jump_port>
   User root
-  IdentityFile ~/.ssh/vps
+  IdentityFile ~/.ssh/vps-keys/<jump_alias>
   IdentitiesOnly yes
   IdentityAgent /dev/null
 
@@ -28,7 +28,7 @@ Host Target-Node
   HostName <target_ip>
   Port <target_port>
   User root
-  IdentityFile ~/.ssh/vps
+  IdentityFile ~/.ssh/vps-keys/<target_alias>
   IdentitiesOnly yes
   IdentityAgent /dev/null
   ProxyJump Jump-Node
@@ -36,16 +36,16 @@ Host Target-Node
 
 ## 3. 单行命令行 `-J` 私钥不继承与 `:port` 解析陷阱
 
-1. **`-J` 不继承 `-i`**：在终端执行单行命令 `ssh -J root@jump:port -i ~/.ssh/vps root@target` 时，`-i` **仅作用于目标机，不会自动传给 `-J` 跳板机**；若跳板机已关闭密码认证且未走 ssh-agent，会在第一跳直接报 `Permission denied (publickey)`。
+1. **`-J` 不继承 `-i`**：在终端执行单行命令 `ssh -J root@jump:port -i ~/.ssh/vps-keys/<target_alias> root@target` 时，`-i` **仅作用于目标机，不会自动传给 `-J` 跳板机**；若跳板机已关闭密码认证且未走 ssh-agent，会在第一跳直接报 `Permission denied (publickey)`。
 2. **`ProxyCommand` 中目标地址不支持裸 `:port`**：`-J user@host:port` 支持冒号端口语法，但 `ssh ... -W '[%h]:%p' user@host:port` 会把 `host:port` 当作完整主机名并默认连 22 端口。构造 `ProxyCommand` 时必须拆分为 `-p <jump_port> user@<jump_ip>`（并使用 `-W '[%h]:%p'` 兼容 IPv6）：
 
 ```bash
-ssh -o "ProxyCommand=ssh -F /dev/null -o ControlMaster=no -o ControlPath=none -o IdentityAgent=/dev/null -o IdentitiesOnly=yes -i ~/.ssh/vps -p <jump_port> -W '[%h]:%p' root@<jump_ip>" \
-    -F /dev/null -o ControlMaster=no -o ControlPath=none -o IdentityAgent=/dev/null -o IdentitiesOnly=yes -i ~/.ssh/vps -p <target_port> root@<target_ip>
+ssh -o "ProxyCommand=ssh -F /dev/null -o ControlMaster=no -o ControlPath=none -o IdentityAgent=/dev/null -o IdentitiesOnly=yes -i ~/.ssh/vps-keys/<jump_alias> -p <jump_port> -W '[%h]:%p' root@<jump_ip>" \
+    -F /dev/null -o ControlMaster=no -o ControlPath=none -o IdentityAgent=/dev/null -o IdentitiesOnly=yes -i ~/.ssh/vps-keys/<target_alias> -p <target_port> root@<target_ip>
 ```
 
 ## 4. 前置核验
-启用跳板前，确保跳板机与目标机两端的 `~/.ssh/authorized_keys` 均已写入同一把本地公钥（`~/.ssh/vps.pub`），且跳板机未禁用 `AllowTcpForwarding`（OpenSSH 默认为 `yes`，`-W %h:%p` 依赖此项）。
+启用跳板前，确保跳板机与目标机两端的 `~/.ssh/authorized_keys` 均已写入各自的本地公钥（跳板机写 `~/.ssh/vps-keys/<jump_alias>.pub`，目标机写 `~/.ssh/vps-keys/<target_alias>.pub`），且跳板机未禁用 `AllowTcpForwarding`（OpenSSH 默认为 `yes`，`-W %h:%p` 依赖此项）。
 
 ### 排查「跳板配了但连不上」的三层分离（阅读题，按顺序做）
 

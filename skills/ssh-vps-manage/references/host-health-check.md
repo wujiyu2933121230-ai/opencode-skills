@@ -7,7 +7,7 @@
 一次采集跑 `scripts/host-status-snapshot.sh`（只读，可上生产机）：
 
 ```bash
-ssh -F ~/.ssh/vps.config -i ~/.ssh/vps -o ControlMaster=no -o ControlPath=none <alias> \
+ssh -F ~/.ssh/vps.config -o ControlMaster=no -o ControlPath=none <alias> \
   'bash -s -- <域名1> <域名2>' < $SKILL_DIR/scripts/host-status-snapshot.sh
 ```
 

@@ -2,7 +2,7 @@
 set -uo pipefail
 
 # /ssh_vps_manage
-# Unified SSH VPS fleet manager using ~/.ssh/vps (never an external ssh-agent)
+# Unified SSH VPS fleet manager: ~/.ssh/vps.config + per-host keys ~/.ssh/vps-keys/<alias> (legacy ~/.ssh/vps supported)
 
 SCRIPT_NAME="$(basename "$0")"
 SSH_MAIN_CONFIG="${SSH_MAIN_CONFIG:-$HOME/.ssh/config}"
@@ -322,6 +322,17 @@ import sys
 from pathlib import Path
 
 op = sys.argv[1]
+
+def read_utf8(path):
+    # 显式 UTF-8 + surrogateescape：Windows 上默认按 locale 解码会把中文注释读炸；
+    # newline="" 保留原文件换行，不把 ~/.ssh/config 悄悄改成 CRLF
+    with open(path, "r", encoding="utf-8", errors="surrogateescape", newline="") as f:
+        return f.read()
+
+def write_utf8(path, text):
+    with open(path, "w", encoding="utf-8", errors="surrogateescape", newline="") as f:
+        f.write(text)
+
 MARKER_BEGIN = "# SSH_VPS_MANAGE BEGIN "
 MARKER_END = "# SSH_VPS_MANAGE END "
 CTRL_KEYS = {"controlmaster", "controlpath", "controlpersist"}
@@ -376,7 +387,7 @@ def parse_blocks(p):
     if not p.exists():
         return []
     blocks, cur, in_block = [], None, False
-    for line in p.read_text().splitlines():
+    for line in read_utf8(p).splitlines():
         if line.startswith(MARKER_BEGIN):
             cur = {"alias": line[len(MARKER_BEGIN):].strip(), "host": "", "port": "22", "user": "root", "jump": "", "custom": []}
             in_block = True
@@ -406,7 +417,7 @@ def parse_blocks(p):
 
 if op == "ensure-include":
     main, inc = Path(sys.argv[2]), sys.argv[3]
-    text = main.read_text() if main.exists() else ""
+    text = read_utf8(main) if main.exists() else ""
     target_ln = f"Include {inc}"
     if target_ln not in text:
         lines, out, ins = text.splitlines(keepends=True), [], False
@@ -417,15 +428,15 @@ if op == "ensure-include":
                 ins = True
         if not ins:
             out.insert(0, target_ln + "\n")
-        main.write_text("".join(out).rstrip("\n") + "\n")
+        write_utf8(main, "".join(out).rstrip("\n") + "\n")
         main.chmod(0o600)
 
 elif op == "migrate":
     p, ctrl_path = Path(sys.argv[2]), sys.argv[3]
     if p.exists():
-        out = migrate_lines(p.read_text().splitlines(keepends=True), ctrl_path)
+        out = migrate_lines(read_utf8(p).splitlines(keepends=True), ctrl_path)
         cleaned = re.sub(r"\n{3,}", "\n\n", "".join(out)).strip("\n")
-        p.write_text((cleaned + "\n") if cleaned else "")
+        write_utf8(p, (cleaned + "\n") if cleaned else "")
         p.chmod(0o600)
 
 elif op in ("remove", "upsert"):
@@ -436,7 +447,7 @@ elif op in ("remove", "upsert"):
             if b["alias"] == alias:
                 existing_custom = b["custom"]
                 break
-    lines = p.read_text().splitlines(keepends=True) if p.exists() else []
+    lines = read_utf8(p).splitlines(keepends=True) if p.exists() else []
     if op == "upsert":
         lines = migrate_lines(lines, sys.argv[8])
     out, i = [], 0
@@ -488,7 +499,7 @@ elif op in ("remove", "upsert"):
         blk.extend(["  ServerAliveInterval 30", f"{MARKER_END}{alias}"])
         block_text = "\n".join(blk)
         text = (text + "\n\n" + block_text) if text else block_text
-    p.write_text((text + "\n") if text else "")
+    write_utf8(p, (text + "\n") if text else "")
     p.chmod(0o600)
 
 elif op == "list":
@@ -1135,6 +1146,10 @@ status_cmd() {
         KEY_PATH="$KEYS_DIR/$a"; PUB_KEY_PATH="${KEY_PATH}.pub"
       else
         KEY_PATH="$LEGACY_KEY_PATH"; PUB_KEY_PATH="${VPS_PUBLIC_KEY_PATH:-${KEY_PATH}.pub}"
+      fi
+      if [[ ! -f "$KEY_PATH" ]]; then
+        printf "%s|%-18s %-24s \033[33mno-key\033[0m\n" "$idx" "$a" "$h"
+        exit 0
       fi
       if probe_login "$h" "${u:-$DEFAULT_USER}" "${p:-22}" 5 "$j"; then
         printf "%s|%-18s %-24s \033[32monline\033[0m\n" "$idx" "$a" "$h"
