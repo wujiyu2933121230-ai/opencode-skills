@@ -32,7 +32,7 @@ metadata:
 | 时间同步、Swap、swappiness | `references/vps-time-swap.md` | — |
 | Debian 13 清盘重装 | `references/vps-reinstall.md` | — |
 | Caddy 建站 / 反代 / 证书 | `references/caddy-management.md` | — |
-| Docker 管理与 VPS 安装 | `references/docker-management.md` | `scripts/image-facts.py` |
+| Docker 管理、排查与装前预检 | `references/docker-management.md` | `scripts/image-facts.py` |
 
 ## 命令速查
 
@@ -123,7 +123,6 @@ bash "$VPS_SH" rm <alias>                                            # 仅从本
 - 安全巡检、fail2ban 日志核验与假活排查、成段封禁持久化、`authorized_keys` 白名单清理 → `references/security-audit.md`
 - 裸奔机器补 INPUT 防火墙：自定义链、看门狗防锁死、refused/超时差分验收、持久化 → `references/firewall-apply.md`
 - 批量无交互 `apt-get upgrade`、自动安全更新、磁盘清理与 `.sql` 备份归档 → `references/maintenance.md`
-- Docker 容器状态扫描、资源占用、崩溃日志取证与 `0.0.0.0` 暴露自查 → `references/docker-ops.md`
 - 资源画像、时序负载分析与 `probe-resource-stats.py` → `references/resource-profiling.md`
 - 跳板机 / ProxyJump / `ProxyCommand` 与“跳板配了但连不上”的三层排查 → `references/jump-host.md`
 - 客户端私钥体检与修复（权限、尾部换行/CRLF/编码、指纹反查、滞留连接清理） → `references/client-key-repair.md`；脚本 `scripts/keyfile-doctor.sh`
