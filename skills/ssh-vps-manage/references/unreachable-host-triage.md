@@ -5,7 +5,8 @@
 ## 1. 分级顺序（每级都要留证据）
 
 ```bash
-VPS_SH=~/.hermes/skills/ssh-vps-manage/scripts/ssh-vps.sh
+SKILL_DIR=/path/to/ssh-vps-manage   # 改成实际安装目录
+VPS_SH="$SKILL_DIR/scripts/ssh-vps.sh"
 bash "$VPS_SH" status --all                      # 先分清是个例还是全网，其他机器在线即排除本机出口
 bash "$VPS_SH" status <alias>
 ```
@@ -153,7 +154,7 @@ ssh ... 'iptables -D INPUT -p tcp --dport <port> -m comment --comment PROBETCP -
 - 改 IP 的清单要一次盘全（漏一项就表现为“部分服务好了”）：
   1. Cloudflare 各 zone 的 A 记录（`cf.py list <zone> --type A` 逐条过滤旧 IP，API 入口与面板域名最容易被忘）。
   2. `~/.ssh/vps.config` 里该别名的 `HostName`；`known_hosts` 用 `accept-new` 直接补新指纹，旧条目留着不影响登录。
-  3. 各控制面登记的 IP：编排面板 的 `remote_servers.ip_address` 会随 agent 反向重连**自动更新**，但 `nodes.clash_config.server` 是独立字段、要单独核对。
+  3. 各控制面登记的 IP：控制面板的 `remote_servers.ip_address` 会随 agent 反向重连**自动更新**，但 `nodes.clash_config.server` 是独立字段、要单独核对。
 - **agent 自愈会掩盖“手工登记还没改”**：机器在新 IP 上起来后编排系统的 agent 自己拨回去，面板显示 connected、节点配置也同步了，容易误判“已恢复、无需处理”。DNS、SSH 别名、CPA `proxy_url` 这类手工登记项一个都不会自己变，必须逐项对账。
 - 换发的 IP 通常**不带原机房的国内三网白名单**，先走普通国际线路：延迟与路由都会变差，且恢复时间不可控。对 socks5 出口只是速率影响，对国内客户端入口就是体验降级——别把它当长期入口。
 - **新 v4 只能从机内取**：旧 IP 全丢包但 v6 还能登时，不要开单也不要重装，先结束在机器内部：`ssh -6 -p <port> root@<v6> 'ip -4 -o addr show scope global'` 读出当前 v4，再从外部复测 ICMP 与至少一个业务端口，通了才按上面的清单改 DNS / `vps.config` / 各控制面登记项。“ping 旧 IP 不通”从不是“机器没了”的证据。
@@ -180,7 +181,7 @@ iptables -I INPUT 1 -p tcp --dport <port> -m comment --comment PROBETCP -j ACCEP
 iptables -I INPUT 1 -p icmp -m comment --comment PROBEICMP -j ACCEPT
 iptables -L INPUT -n -v | grep PROBE        # 记基线
 ```
-3. **阳性对照必须在前**：先从本机（境外）连一次该端口，计数器必须上涨几十个包。不涨说明规则不在生效的链上（nft 与 iptables-legacy 混用、1Panel 的 nft 表先命中），这时的「零增长」是假阴性，不能拿去定性。
+3. **阳性对照必须在前**：先从本机（境外）连一次该端口，计数器必须上涨几十个包。不涨说明规则不在生效的链上（nft 与 iptables-legacy 混用、面板/防火墙的 nft 表先命中），这时的「零增长」是假阴性，不能拿去定性。
 4. **触发大陆探测后读证据**：
 ```bash
 iptables -L INPUT -n -v | grep PROBE      # 从基线大幅上涨 = 大陆 SYN 真的到了机器（只看字节数≈58/包即纯 SYN）
@@ -218,7 +219,7 @@ Globalping 的 CN 探针能测，但 `type` 里没有 `tcp`（只接受 `ping|tr
 | `transport: "UDP"`（客户端） + `portBindings[].protocol: "UDP"`（服务端） | 传输层走 UDP | ✅ 这才是能绕过的开关 |
 | `udp: true` | 允许代理 SOCKS5 UDP 流量（DNS/QUIC/游戏） | ❌ 与封锁无关 |
 
-- 查节点先看 `parsed_config->>'transport'`：编排面板 库里现有 mieru 节点是 `{"transport":"TCP","udp":true}`，即 TCP 传输 + 允许代理 UDP 流量，放在 TCP 全封的机器上照样不通。
+- 查节点先看 `parsed_config->>'transport'`：控制面板库里现有 mieru 节点是 `{"transport":"TCP","udp":true}`，即 TCP 传输 + 允许代理 UDP 流量，放在 TCP 全封的机器上照样不通。
 - 官方 `protocol.md` 明说 **UDP 传输比 TCP 慢**（每段都要带 24 字节 nonce 并重新解密，服务端最多试 3 个 timeSalt；TCP 只在每方向首段带一次 nonce 后递增），正常情况推荐 TCP，只有 TCP 被封时才值得切。UDP 传输 `mtu` 默认 1400、最小 1280。
 - mieru 的 `transport` 是否在面板暴露成可选项尚未验证（库里该字段只有 `TCP` 一个取值）；但 HY2 是面板一等公民，要走 UDP 优先选它，不必先攻这个开关。
 
@@ -235,7 +236,7 @@ Globalping 的 CN 探针能测，但 `type` 里没有 `tcp`（只接受 `ping|tr
 5. **台账同步**：解封确认后更新项目记录（状态、两轮实测数据与回滚项核对结论）与资产台账里的待处理条目。
 6. **规律**：同日不同商家、同属大陆优化线路（HK / CN2GIA / 9929）的 IP 会被一起处置，实测过约 7 天整后自解（定时解除，不是人工复核）。扩容时别把同类线路 IP 压在同一商家或同一段，避免下次整批同时失联。
 
-## 3. 跌机时刻从监控库取（1Panel monitor 容器）
+## 3. 跌机时刻从监控库取（Docker 部署的监控容器）
 
 容器常无 shell（`docker exec ... sh` 报 executable not found），直接读宿主机上的库更省事，且必须用只读 URI 避免锁库：
 
@@ -261,5 +262,5 @@ PY
 - **宿主/网络自检类 unit 在断网期间反复失败是症状不是病因**（DNS 探测、解析器自检、`boot-watch` 一类）。看到 restart counter 一路涨到 9，先在报告里点明“等网络回来自行收敛”，不要为了消错去 stop/disable 它们。
 - **包没到机器就别改本机规则**：`iptables -S` / `ip6tables -S` / `nft list ruleset` 只用来确认没有全局 DROP。抓包显示 0 入向包时，改防火墙纯属制造二次故障。
 - **DNS 影响面先盘点再动**：导出所有 zone 的 A/AAAA 记录，过滤指向旧 IP 的条目，列出全部受影响域名（面板、API 入口都容易被忘）。
-- **v6 临时顶替不是一行 DNS**：1Panel 生成的 vhost 只有 `listen 80; listen 443 ssl;`（仅 IPv4），v6 上 443 会被 `00.default.conf` 的 `default_server` 接管并回 `tlsv1 unrecognized name`（SSL alert 112），而 80 端口反而能回 200。要把 A 记录临时换成 AAAA，必须给对应 vhost 补 `listen [::]:80; listen [::]:443 ssl;` 再 reload，且客户端得支持 v6。
+- **v6 临时顶替不是一行 DNS**：面板/模板生成的 vhost 只有 `listen 80; listen 443 ssl;`（仅 IPv4），v6 上 443 会被 `00.default.conf` 的 `default_server` 接管并回 `tlsv1 unrecognized name`（SSL alert 112），而 80 端口反而能回 200。要把 A 记录临时换成 AAAA，必须给对应 vhost 补 `listen [::]:80; listen [::]:443 ssl;` 再 reload，且客户端得支持 v6。
 - **诊断闭环前不改任何东西**：失联类问题先给出“证据 + 根因归属（本机 / 机房 / 上游）+ 影响面”，把处置选项（临时切 AAAA、等机房修、迁移服务）并列给用户拍板；停机、迁移、改 DNS 都属于需要明确指令才动的动作。

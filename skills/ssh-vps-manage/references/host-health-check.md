@@ -8,7 +8,7 @@
 
 ```bash
 ssh -F ~/.ssh/vps.config -i ~/.ssh/vps -o ControlMaster=no -o ControlPath=none <alias> \
-  'bash -s -- <域名1> <域名2>' < ~/.hermes/skills/ssh-vps-manage/scripts/host-status-snapshot.sh
+  'bash -s -- <域名1> <域名2>' < $SKILL_DIR/scripts/host-status-snapshot.sh
 ```
 
 采集顺序：在线（`ssh-vps.sh status`）→ 负载/内存/磁盘 → failed units + 关键单元状态 → 容器（含 health）→ 监听端口（分清回环与对外）→ 高内存进程 → fail2ban → 站点证书到期。**对外可达性不包含在内，必须另测**（本机 `curl --resolve <域名>:443:<公网IP>` + TCP 握手，或从另一台机器探），`ss` 里有 `0.0.0.0` 不等于外网能进。少这一步就是把「本机进程都在跑」当成「服务对外正常」。
@@ -51,7 +51,7 @@ apt list --upgradable 2>/dev/null | grep -v Listing; timedatectl | grep -E 'sync
 |---|---|---|
 | sshd `kex_exchange_identification: Connection closed by remote host`，固定间隔（~30s）、来源单一 | 噪声：客户端/监控 App 的端口存活探测（只建 TCP 不握手） | 查来源 IP 是否曾 `Accepted publickey`（=用户自己的出口或自有 VPS）；随机多 IP + `Invalid user` 才是爆破 |
 | OpenResty/nginx `open() ... failed (2: No such file)` 大量、路径为 login.jsp/.well-known/version 等 | 噪声：公网扫描器打默认站点 | 按路径聚合即可确认 |
-| 1Panel `[AppStore] download icon failed status=429` | 噪声：官方源限流 | 只影响图标 |
+| 面板应用商店 `download icon failed status=429` | 噪声：上游源限流 | 只影响图标 |
 | `networking.service` failed，但 `ip -br addr` 地址/网关齐全 | 状态残留，非故障 | 多因重启服务时 `ifup` 重复加地址失败；`systemctl reset-failed networking`，勿在远端重启网络 |
 | `systemctl --failed` 唯一命中 `rc-local.service`，日志 `Control process exited, code=exited, status=203/EXEC` | 噪声：`/etc/rc.local` 没有 shebang 或不可执行（云镜像常留个只有 `exit 0` 的空壳） | 先 `cat /etc/rc.local` 确认是空壳，再 `systemctl disable rc-local && systemctl reset-failed rc-local`；**不要**给空脚本补 shebang，那只会让它每次开机“成功地失败”一次。台账里“failed units”归零后汇报要说明是误报，不是修好了某个服务 |
 | fail2ban running 但 0 failed/0 banned 且 `File list: /var/log/auth.log`（空文件、rsyslog inactive） | 配置失效 | 改 `backend = systemd`，见 `references/security-audit.md` fail2ban 段 |

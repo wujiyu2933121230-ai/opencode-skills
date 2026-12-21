@@ -7,7 +7,7 @@
 - 安装 / 更新 Caddy（官方 apt 源）
 - 查看站点、添加反向代理、添加静态网站、删除站点
 - 校验并重载 Caddyfile、查看日志、排查 80/443 或证书问题
-- 从 nginx / OpenResty / 1Panel 迁移到 Caddy（迁移前先备份原配置并核对域名与证书清单）
+- 从 nginx / OpenResty 等其他 Web 服务器迁移到 Caddy（迁移前先备份原配置并核对域名与证书清单）
 
 ## 前置检查
 
@@ -137,7 +137,7 @@ app.example.com {
 
 | 现象 | 先查什么 | 处理 |
 | --- | --- | --- |
-| 80/443 起不来 | `ss -ltnp \| grep -E ':(80\|443)\b'` | 停掉 nginx / openresty / 1Panel-openresty 等占用进程 |
+| 80/443 起不来 | `ss -ltnp \| grep -E ':(80\|443)\b'` | 停掉 nginx / openresty 等占用进程 |
 | Caddyfile 报错 | `caddy validate --config /etc/caddy/Caddyfile --adapter caddyfile` | 看报错行号；恢复 `.bak` 后重新改 |
 | 站点重复 / ambiguous site definition | `grep -n '域名 {' /etc/caddy/Caddyfile` | 同名站点只能存在一个块 |
 | 反代 502 | `ss -ltnp \| grep 端口`、`curl -sS http://127.0.0.1:端口` | 上游没监听、只绑容器内 127.0.0.1、或端口写错 |

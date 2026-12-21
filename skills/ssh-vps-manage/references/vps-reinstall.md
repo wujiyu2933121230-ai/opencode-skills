@@ -1,6 +1,6 @@
 # VPS 重装 Debian 13（通用安全流程）
 
-毁灭性操作：**清空整块系统盘、不可恢复**。仅在用户明确要求重装/清盘重装时，由 Hermes 通过本 skill 的 SSH 通道执行。可使用云厂商控制台提供的 Debian 13 镜像/救援重装，或自行审计并校验过哈希的 Debian 13 网络重装脚本。
+毁灭性操作：**清空整块系统盘、不可恢复**。仅在用户明确要求重装/清盘重装时，由 agent 通过本 skill 的 SSH 通道执行。可使用云厂商控制台提供的 Debian 13 镜像/救援重装，或自行审计并校验过哈希的 Debian 13 网络重装脚本。
 
 **重装前约定**
 - **端口不固定**：重装前先把目标机切到随机高端口（20000–32767，`port <alias>`），重装沿用该端口；
@@ -18,7 +18,7 @@
 1. **明确确认**：动手前先向用户确认：目标别名、清空整块系统盘、现有服务/脚本会全部消失、重装后使用新的随机高端口与本机专属新密钥、装完要不要恢复服务；并提醒「确认商家控制台/VNC 可以进，网络起不来只能靠面板救」。
 2. **先备份**：在目标机打包关键配置并拉回本地（不要打印内容）：
    - `/etc/ssh/sshd_config` 及 `sshd_config.d/`、`/etc/network/interfaces`、`/etc/systemd/system/`、`/etc/fail2ban`、`/etc/iptables`（如有）、`/usr/local/bin` 与 `/usr/local/sbin` 下自建脚本、`/root` 下自建脚本、crontab、`dpkg --get-selections`
-   - 应用配置目录（如 `/etc/<app>`、`/opt/<app>`）按需打包；存本地 `~/.hermes/cache/scratch/<alias>-predd-<date>/`，校验 tar 可读且体积合理。
+   - 应用配置目录（如 `/etc/<app>`、`/opt/<app>`）按需打包；存本地 `~/vps-predd-backups/<alias>-predd-<date>/`，校验 tar 可读且体积合理。
 3. **准备该机专属新密钥（不复用共享密钥）**：
    - 若 `~/.ssh/vps-keys/<alias>` 不存在，本机生成 ed25519 专用密钥（加入注释方便辨认）：
      ```bash

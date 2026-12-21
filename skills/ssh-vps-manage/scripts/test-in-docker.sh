@@ -4,7 +4,7 @@
 #   1. init-key + add (--password-stdin) + probe_login + per-alias ControlMaster
 #   2. Full verify-skill.sh online suite (status --all xargs -P 8, double-pull .bak, push --check rollback)
 #   3. ControlMaster multiplexing false-positive prevention (delete authorized_keys under live mux -> probe_login fails)
-#   4. 1Panel authorized_keys whitelist atomic cleanup (preserves 1Panel key + vps.pub, purges rogue key)
+#   4. authorized_keys whitelist atomic cleanup (preserves whitelisted key + per-host key, purges rogue key)
 #   5. lock sshd -t syntax failure -> immediate backup restore without broken restart
 #   6. lock post-restart login lockout -> remote watchdog automatic timeout rollback
 #   7. lock full hardening success (neutralizes cloud-init drop-in, disables password auth, disarms watchdog)
@@ -174,10 +174,9 @@ else
   fail "ControlMaster test mismatch (mux=$mux_alive naive=$naive_mux_ok status_rej=$status_rejected lock_rej=$lock_rejected)"
 fi
 
-echo "[4/12] 1Panel authorized_keys whitelist atomic cleanup (#4)"
+echo "[4/12] authorized_keys whitelist atomic cleanup (#4)"
 docker exec "$CID" bash -c '
-  mkdir -p /opt/1panel
-  echo "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAI1PanelMockKey000000000000000000000000000000 panel@example.com" >> ~/.ssh/authorized_keys
+  echo "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIWhitelistedMockKey000000000000000000000000000000 whitelisted@example.com" >> ~/.ssh/authorized_keys
   echo "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIAttackerRogueKey000000000000000000000000000 rogue@evil" >> ~/.ssh/authorized_keys
 '
 PUBKEY_Q="$(printf '%q' "$(cat "$E2E_PUB_PATH")")"
@@ -191,9 +190,7 @@ TMP_AK="$(mktemp "$HOME/.ssh/.authorized_keys.tmp.XXXXXX")"
 trap 'rm -f "$TMP_AK"' EXIT
 {
   printf '%s\n' "$MANAGED_PUB"
-  if [ -d /opt/1panel ] || command -v 1pctl >/dev/null 2>&1; then
-    grep -E 'panel@example\.com' "$AK" || true
-  fi
+  grep -E 'whitelisted@example\.com' "$AK" || true
 } | awk 'NF && !seen[$0]++' > "$TMP_AK"
 [ -s "$TMP_AK" ]
 chmod 600 "$TMP_AK"
@@ -202,13 +199,13 @@ CLEAN_AK
 
 ak_after="$(docker exec "$CID" bash -c 'cat ~/.ssh/authorized_keys')"
 bak_count="$(docker exec "$CID" sh -c 'ls -1 ~/.ssh/authorized_keys.bak.* 2>/dev/null | wc -l')"
-if echo "$ak_after" | grep -q "panel@example.com" \
+if echo "$ak_after" | grep -q "whitelisted@example.com" \
    && ! echo "$ak_after" | grep -q "rogue@evil" \
    && [[ "$bak_count" -ge 1 ]] \
    && bash "$VPS_SH" status e2e-vps >/dev/null 2>&1; then
-  pass "1Panel key + per-host key preserved, rogue key removed, .bak created & fresh login verified"
+  pass "whitelisted key + per-host key preserved, rogue key removed, .bak created & fresh login verified"
 else
-  fail "1Panel authorized_keys cleanup check failed" "$ak_after"
+  fail "authorized_keys whitelist cleanup check failed" "$ak_after"
 fi
 
 echo "[5/12] lock sshd -t failure -> immediate restore without broken restart (#2, #15)"

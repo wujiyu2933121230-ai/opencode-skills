@@ -10,13 +10,13 @@ Usage:
   ssh-vps-run.sh <alias|host[:port]|user@host[:port]> [--] [bash-args...]
 
 Examples:
-  bash ~/.hermes/skills/ssh-vps-manage/scripts/ssh-vps-run.sh myvps <<'REMOTE'
+  bash $SKILL_DIR/scripts/ssh-vps-run.sh myvps <<'REMOTE'
   set -euo pipefail
   uname -a
   ss -lnptu | head
   REMOTE
 
-  bash ~/.hermes/skills/ssh-vps-manage/scripts/ssh-vps-run.sh myvps -- -eux <<'REMOTE'
+  bash $SKILL_DIR/scripts/ssh-vps-run.sh myvps -- -eux <<'REMOTE'
   echo hello
   REMOTE
 

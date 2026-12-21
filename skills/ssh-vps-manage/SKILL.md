@@ -2,7 +2,7 @@
 name: ssh-vps-manage
 description: "Manage VPS via SSH: tuning, firewall, Caddy, Docker."
 version: 1.0.0
-author: Hermes Agent
+author: ssh-vps-manage contributors
 license: MIT
 platforms: [linux, macos]
 metadata:
@@ -36,7 +36,13 @@ metadata:
 
 ## 命令速查
 
-设 `VPS_SH="$HOME/.hermes/skills/ssh-vps-manage/scripts/ssh-vps.sh"`，结果以 `OK:`/`Done:` 或 `FAIL:`/`ERROR:` + 非零退出码判定：
+**路径约定**：`$SKILL_DIR` 指本 skill 的实际安装目录（任意路径均可）；下面命令与各 references 里的 `$SKILL_DIR` 都指同一目录。
+
+```bash
+export SKILL_DIR="/path/to/ssh-vps-manage"   # 改成实际安装目录
+export VPS_SH="$SKILL_DIR/scripts/ssh-vps.sh"
+```
+结果以 `OK:`/`Done:` 或 `FAIL:`/`ERROR:` + 非零退出码判定：
 
 ```bash
 bash "$VPS_SH" init-key                                              # 可选：生成兼容旧机的默认密钥 ~/.ssh/vps（已存在不覆盖）
@@ -86,7 +92,7 @@ bash "$VPS_SH" rm <alias>                                            # 仅从本
 1. 新 IP 先用该别名密钥直登并看 `uptime`；若 uptime 断了说明已重装，先按 `references/security-audit.md` 重新加固再继续。
 2. 本地别名用 `bash "$VPS_SH" add <alias> <新IP> --user root --port <该别名端口>` 原地更新。`~/.ssh/vps.config` 含敏感配置，不要手工用文本编辑器批量改，统一走 `add`。
 3. DNS 记录逐条核对：改指向前备份快照，改后用多个公共解析器（`1.1.1.1`、`8.8.8.8`）复验。
-4. 若机器上跑着外部编排面板/监控 agent：检查其登记的主地址与 pull 地址是否同步更新；走域名的出向连接通常无需改。
+4. 若机器上跑着外部面板/监控 agent：检查其登记的主地址与 pull 地址是否同步更新；走域名的出向连接通常无需改。
 5. 远端用 `grep -rn '<旧IP>' /etc /opt 2>/dev/null` 复核残留引用；需要恢复服务时按原部署方式重建并验收。
 6. 更新资产台账（IP、端口、服务清单），历史记录不要篡改旧值。
 
@@ -143,8 +149,8 @@ bash "$VPS_SH" rm <alias>                                            # 仅从本
 
 ## 验证与回归测试
 
-- 离线安全回归（不触碰真实机器）：`bash ~/.hermes/skills/ssh-vps-manage/scripts/verify-skill.sh`（显式传 `<test-alias>` 才跑在线项；含 per-host key 与随机端口范围断言）。
-- 容器沙盒全链路测试（`add --password-stdin`、per-host key、`lock`/`port`/回滚/复用假阳性/`push` 回滚/ProxyJump）：`bash ~/.hermes/skills/ssh-vps-manage/scripts/verify-skill.sh --docker`（约 40s；等价直跑 `scripts/test-in-docker.sh`）。
+- 离线安全回归（不触碰真实机器）：`bash $SKILL_DIR/scripts/verify-skill.sh`（显式传 `<test-alias>` 才跑在线项；含 per-host key 与随机端口范围断言）。
+- 容器沙盒全链路测试（`add --password-stdin`、per-host key、`lock`/`port`/回滚/复用假阳性/`push` 回滚/ProxyJump）：`bash $SKILL_DIR/scripts/verify-skill.sh --docker`（约 40s；等价直跑 `scripts/test-in-docker.sh`）。
 - 改密钥/端口/连接逻辑后两者都跑；Docker E2E 中新别名不继承已有密钥，测试需预装各自的 `~/.ssh/vps-keys/<alias>.pub` 或走 `--password-stdin`。
 
 ## 运行依赖

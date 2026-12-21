@@ -2,7 +2,7 @@
 # host-status-snapshot.sh — 单机状态快照（只读，无副作用）
 # 用法（远端执行，可从本机灌入）：
 #   ssh -F ~/.ssh/vps.config -i ~/.ssh/vps -o ControlMaster=no -o ControlPath=none <alias> \
-#     'bash -s -- <域名1> <域名2>' < ~/.hermes/skills/ssh-vps-manage/scripts/host-status-snapshot.sh
+#     'bash -s -- <域名1> <域名2>' < $SKILL_DIR/scripts/host-status-snapshot.sh
 #   在目标机上：bash host-status-snapshot.sh [要核证书的域名 ...]
 # 采集内容：身份/CPU/负载内存磁盘/失败单元/关键单元/容器/监听端口/高内存进程/fail2ban/TLS 到期。
 # 不采集对外可达性——那必须从另一台机器测（见 references/host-health-check.md）。

@@ -27,8 +27,8 @@ command -v docker >/dev/null && docker ps --format '{{.Names}}|{{.Image}}|{{.Por
 
 ## 三层过滤逐层取证
 
-1. **INPUT（宿主防火墙）**：`iptables -S | grep -E 'DROP|REJECT'` 加 `iptables -S <自定义链>`。`-P INPUT ACCEPT` 不代表全开，DROP 往往在自定义链里。1Panel 机器看 `1PANEL_BASIC_BEFORE`（放行清单）、`1PANEL_BASIC`（80/443 等）、`1PANEL_BASIC_AFTER`（tcp/udp 全 DROP）。
-2. **DOCKER（容器发布）**：publish 到 `0.0.0.0` 的端口走 FORWARD + DNAT，1Panel 会写 `-A 1PANEL_DOCKER -p tcp -m conntrack --ctorigdstport <port> -j DROP`。效果是公网不可达、`127.0.0.1` 与同机反代正常。所以 `docker ps` 显示 `0.0.0.0:8317->8317/tcp` 完全可能是假的，必须以外部握手为准（回环测试看不出差别，走不到 FORWARD）。
+1. **INPUT（宿主防火墙）**：`iptables -S | grep -E 'DROP|REJECT'` 加 `iptables -S <自定义链>`。`-P INPUT ACCEPT` 不代表全开，DROP 往往在自定义链里。若装过面板/管理面板，还要展开它写入的自定义链（常见为放行清单、业务放行、尾部 DROP 三段）。
+2. **DOCKER（容器发布）**：publish 到 `0.0.0.0` 的端口走 FORWARD + DNAT，某些面板/防火墙工具会写单独的 DOCKER 自定义链按端口 DROP。效果是公网不可达、`127.0.0.1` 与同机反代正常。所以 `docker ps` 显示 `0.0.0.0:8317->8317/tcp` 完全可能是假的，必须以外部握手为准（回环测试看不出差别，走不到 FORWARD）。
 3. **上游安全组**：本机规则明确放行、外部却不通，就是厂商侧没放行。本机取不到证据，报告里写“需控制台确认”，不要猜成“已加固”。
 
 ## 探测方法本身的三个坑
@@ -42,7 +42,7 @@ command -v docker >/dev/null && docker ps --format '{{.Names}}|{{.Image}}|{{.Por
   s.connect((host, port))   # 抛异常才算不通
   ```
 
-- **本机打自己的公网 IP 走 loopback，连 INPUT 自定义链都能绕**：目标是自己时内核走 `lo`，源接口为 `lo`，于是命中 1Panel 的 `1PANEL_BASIC_BEFORE -i lo -j ACCEPT`，`1PANEL_BASIC_AFTER` 的全量 DROP 和 DOCKER 链根本轮不到。表现为一批容器端口（如历史案例 8317/18317/8380，均已下线）本机全报 OPEN、外部两点实测全 closed。本机的 `/dev/tcp`、`nc`、`curl --resolve` 三种写法都不可信，只有外部机实测算证据；发现自己已经据此下过结论时，明确点名「源接口是 lo 命中回环放行」这一条判据失效，不要只把结论悄悄改掉。
+- **本机打自己的公网 IP 走 loopback，连 INPUT 自定义链都能绕**：目标是自己时内核走 `lo`，源接口为 `lo`，源接口是 lo，会命中针对 lo 的放行规则，后面的全量 DROP 与 DOCKER 链根本轮不到。表现为一批容器端口（如历史案例 8317/18317/8380，均已下线）本机全报 OPEN、外部两点实测全 closed。本机的 `/dev/tcp`、`nc`、`curl --resolve` 三种写法都不可信，只有外部机实测算证据；发现自己已经据此下过结论时，明确点名「源接口是 lo 命中回环放行」这一条判据失效，不要只把结论悄悄改掉。
 
 - **快速 refused 与超时的含义相反**：外部探测秒回 `Connection refused` 说明 SYN 已穿过防火墙到达 TCP 栈、只是无监听（内核回 RST）——应判「防火墙放行、端口无服务」，不是「被防火墙挡了」；真被 DROP 的表现是超时。改完 INPUT policy 就用这个差分做验收：放行端口 open/refused、未放行端口超时，一轮测全。
 

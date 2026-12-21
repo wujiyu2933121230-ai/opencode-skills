@@ -1,6 +1,6 @@
-# BBR 网络调优（Hermes 执行版）
+# BBR 网络调优（SSH 执行版）
 
-用户不需要自己执行任何命令。用户说「给某台 VPS 开 BBR / 检查一下 BBR / 把 BBR 还原」时，Hermes 通过 SSH 在目标机上执行本 skill 的 `scripts/bbr-tune.sh`，回报前后状态与验证结果。
+用户不需要自己执行任何命令。用户说「给某台 VPS 开 BBR / 检查一下 BBR / 把 BBR 还原」时，由 agent 通过 SSH 在目标机上执行本 skill 的 `scripts/bbr-tune.sh`，回报前后状态与验证结果。
 
 ## When to Use
 
@@ -10,15 +10,15 @@
 
 不适用：换内核 / BBRv3、DNS 设置、IPv6 开关（走本 skill 对应的 DNS/IPv6 参考文档）。
 
-## 执行方式（Hermes 走 SSH）
+## 执行方式（通过 SSH）
 
 先按本 skill 接入机群（`~/.ssh/vps.config` 别名、root；新机用每机独立密钥 `~/.ssh/vps-keys/<alias>`，端口见该别名 `Port`）；不要猜别名，`~/.ssh/vps.config` 的 `Host` 要用全称。配套脚本：本 skill 的 `scripts/bbr-tune.sh`。
 
 单机流程：
 
 ```bash
-VPS_SH=~/.hermes/skills/ssh-vps-manage/scripts/ssh-vps.sh
-SKILL_DIR=~/.hermes/skills/ssh-vps-manage   # 本 skill 目录（脚本在 scripts/）
+SKILL_DIR=/path/to/ssh-vps-manage   # 改成实际安装目录（脚本在 scripts/）
+VPS_SH="$SKILL_DIR/scripts/ssh-vps.sh"
 
 # 1) 上传脚本到目标机（push 内建远端备份/校验）
 bash "$VPS_SH" push <alias> "$SKILL_DIR/scripts/bbr-tune.sh" /usr/local/sbin/bbr-tune.sh \

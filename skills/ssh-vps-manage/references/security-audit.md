@@ -16,7 +16,7 @@ wc -l < ~/.ssh/authorized_keys; \
   sed -E 's/(AAAA[A-Za-z0-9+\/=]+)/<key>/' ~/.ssh/authorized_keys                                   # 密钥只留注释，不落全文
 sshd -T 2>/dev/null | grep -iE '^(port|passwordauthentication|kbdinteractiveauthentication|permitrootlogin|pubkeyauthentication)'
 for u in fail2ban apt-daily.timer apt-daily-upgrade.timer; do printf '%-22s %s\n' \$u \"\$(systemctl is-active \$u 2>/dev/null || echo absent)\"; done
-ls -d /opt/1panel 2>/dev/null || echo 'no 1panel'; uptime -s                                        # 面板/组件、开机时刻
+uptime -s                                                                             # 开机时刻
 ```
 
 ### 综合判读标准
@@ -154,13 +154,13 @@ ssh -F ~/.ssh/vps.config <alias> "cat ~/.ssh/authorized_keys && echo '---' && ss
 
 **归因失误的典型症状链**：被清的那把正在用时，对方客户端会不停重连并报“半开连接”，跳板与目标机上挂出一批停在 accepted、未完成认证的 sshd 子进程；若该机 `MaxStartups` 为默认值，前几个未认证连接就能把名额吃满，后续连接被直接丢包，正常登录一起遭殃。看到这串现象先回看刚改过的登录配置，而不是先查线路（详见 `references/jump-host.md`）。
 
-### 白名单规则与 1Panel 兼容约定
+### 白名单规则与面板托管密钥约定
 - **严禁使用 `echo '<pubkey>' > ~/.ssh/authorized_keys` 直接覆盖**：一是非原子写入易损坏文件；二是会误删受管面板自身注入的密钥。
-- **已安装 1Panel 的机器**（存在 `/opt/1panel` 或 `1pctl`）：1Panel 安装时会在 `authorized_keys` 中注入供面板 Web 终端连接本机使用的密钥（注释字段常形如 `panel@example.com`，仅作注释标识而非外部域名）。清理陌生或重复密钥时**必须将该面板密钥纳入白名单保留**，否则面板内置终端会失效。
+- **已安装 Web 面板/远程终端的机器**：这类管理程序可能在 `authorized_keys` 中注入自己用的登录密钥（注释字段常是面板账号或主机标识）。清理陌生或重复密钥时**必须把已知的面板托管密钥纳入白名单保留**，否则面板内置终端会失效；不确定时先按注释/指纹比对再问用户。
 
 ### 安全原子更新与非复用验证流程
 1. 在远端备份原文件为 `~/.ssh/authorized_keys.bak.<timestamp>`。
-2. 用 `mktemp` 在 `~/.ssh/` 同目录生成临时文件，写入主控公钥（`~/.ssh/vps.pub`）及白名单条目（如已装 1Panel 机器上的面板密钥），校验非空且 `chmod 600` 后 `mv` 原子替换。
+2. 用 `mktemp` 在 `~/.ssh/` 同目录生成临时文件，写入主控公钥（`~/.ssh/vps.pub`）及白名单条目（如面板托管密钥），校验非空且 `chmod 600` 后 `mv` 原子替换。
 3. **强制非复用登录复验**：立即在本地加 `-o ControlMaster=no -o ControlPath=none`（或运行 `ssh-vps.sh status <alias>`）建立全新连接验证；若失败，立即在现有会话还原 `.bak.<timestamp>`。
 
 ```bash
@@ -177,10 +177,8 @@ trap 'rm -f "$TMP_AK"' EXIT
 
 {
   printf '%s\n' "$MANAGED_PUB"
-  # 已安装 1Panel 的机器保留其本地终端自注入密钥
-  if [ -d /opt/1panel ] || command -v 1pctl >/dev/null 2>&1; then
-    grep -E 'root@a\.baidu\.com' "$AK" || true
-  fi
+  # 保留面板/远程终端注入的白名单密钥（按实际注释或指纹匹配）
+  grep -E 'panel@example\.com' "$AK" || true
 } | awk 'NF && !seen[$0]++' > "$TMP_AK"
 
 [ -s "$TMP_AK" ] || { echo "ERROR: empty whitelist output, aborting" >&2; exit 1; }
@@ -190,7 +188,7 @@ echo "OK: updated authorized_keys (backup: ${AK}.bak.${TS})"
 REMOTE
 
 # 强制绕过 ControlMaster 复验真实公钥认证，失败则立刻还原最新备份
-if ! bash ~/.hermes/skills/ssh-vps-manage/scripts/ssh-vps.sh status <alias>; then
+if ! bash $SKILL_DIR/scripts/ssh-vps.sh status <alias>; then
   ssh -F ~/.ssh/vps.config <alias> 'bak=$(ls -1t ~/.ssh/authorized_keys.bak.* | head -1) && [ -n "$bak" ] && mv -f "$bak" ~/.ssh/authorized_keys'
   echo "FAIL: fresh key login failed; restored backup" >&2
 fi

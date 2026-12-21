@@ -1,6 +1,6 @@
 # 容器与应用集群排查（Docker & Compose Ops）
 
-适用于运行 Docker 或已安装 1Panel 的受管 VPS，排查容器异常退出、资源异动与端口暴露风险。
+适用于运行 Docker 的受管 VPS，排查容器异常退出、资源异动与端口暴露风险。
 
 ## 1. 容器健康与端口映射扫描
 
@@ -49,7 +49,7 @@ iptables -S DOCKER                           # 应有 -d <容器IP> -p tcp --dpo
 iptables -S | grep -E '^-P FORWARD|DROP'     # -P FORWARD DROP + 自定义链全 DROP 时，缺 ACCEPT 必丢
 ```
 
-DNAT 在、ACCEPT 不在 = 重启或主机防火墙重载后 docker 的放行规则没重建（1Panel 的 `1PANEL_BASIC_AFTER -p tcp -j DROP` 一类自定义链会把剩余流量一并吃掉）。包被 DNAT 改了目的地、又在 FORWARD 被丢，客户端看到的是 SYN 无应答的 hang，而不是 RST——所以它长得像“服务卡死”，实际服务没收到请求。
+DNAT 在、ACCEPT 不在 = 重启或主机防火墙重载后 docker 的放行规则没重建（面板/防火墙写入的自定义链可能在 FORWARD 尾部 `DROP`，把剩余流量一并吃掉）。包被 DNAT 改了目的地、又在 FORWARD 被丢，客户端看到的是 SYN 无应答的 hang，而不是 RST——所以它长得像“服务卡死”，实际服务没收到请求。
 
 处理顺序：`systemctl restart docker`（重建 DOCKER 链，会短暂中断全部容器），或按现有 NAT 记录补一条对应 ACCEPT；**`docker restart <container>` 无效**，规则在宿主机上。
 

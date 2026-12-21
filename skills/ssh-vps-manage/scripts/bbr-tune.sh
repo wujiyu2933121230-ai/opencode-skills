@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# bbr-tune.sh — BBR TCP 调优（Debian / Ubuntu，Hermes 通过 SSH 执行用）
+# bbr-tune.sh — BBR TCP 调优（Debian / Ubuntu，通过 SSH 执行）
 # 用法: bash bbr-tune.sh {status|apply|check|revert}
 set -uo pipefail
 

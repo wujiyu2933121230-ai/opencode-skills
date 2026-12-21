@@ -1,6 +1,6 @@
-# VPS DNS / IPv6 / 地址优先（Hermes 执行版）
+# VPS DNS / IPv6 / 地址优先（SSH 执行版）
 
-用户不需要自己执行。用户说「给某台 VPS 设 DNS / 看下 DNS / 开关 IPv6 / 设 IPv4 或 IPv6 优先」时，Hermes 通过本 skill 的 SSH 通道在目标机执行。
+用户不需要自己执行。用户说「给某台 VPS 设 DNS / 看下 DNS / 开关 IPv6 / 设 IPv4 或 IPv6 优先」时，由 agent 通过本 skill 的 SSH 通道在目标机执行。
 
 ## When to Use
 
@@ -47,7 +47,7 @@ HAS_V6=0
 ip -6 route show default 2>/dev/null | grep -q . && HAS_V6=1
 rm -f /etc/resolv.conf
 {
-  echo '# 由 Hermes 设置：主 Cloudflare，备 Google'
+  echo '# 由本脚本设置：主 Cloudflare，备 Google'
   echo 'nameserver 1.1.1.1'
   echo 'nameserver 8.8.8.8'
   if [ "$HAS_V6" = 1 ]; then

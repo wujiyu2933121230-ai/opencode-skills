@@ -23,7 +23,7 @@ ssh -F ~/.ssh/vps.config <alias> \
 ## 2. 磁盘残留排查与安全清理（先留存、再注销、后清理）
 
 ### 典型清理项与标准命令
-1. **历史安装包与解压目录**：检查 `/root/*-linux-amd64*`、`/root/*.tar.gz`、`/root/*.zip`（例如面板安装后遗留的解压目录常占 180MB+，核实正式运行目录如 `/opt/1panel` 正常后删除）。
+1. **历史安装包与解压目录**：检查 `/root/*-linux-amd64*`、`/root/*.tar.gz`、`/root/*.zip`（例如面板安装后遗留的解压目录常占 180MB+，核实正式运行目录（如 `/opt/<panel>`）正常后删除）。
 2. **Docker 虚悬资源与膨胀日志**：
    - 虚悬镜像与匿名卷：`docker image prune -f && docker volume prune -f`。
    - 容器 JSON 日志：`find /var/lib/docker/containers/ -name "*-json.log" -size +20M`。**严禁直接 `rm` 运行中容器的日志文件**（进程文件句柄未释放不会回收磁盘块），必须用 `truncate -s 0 <log_path>` 原地清零。

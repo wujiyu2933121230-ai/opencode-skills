@@ -8,7 +8,7 @@
 
 ```bash
 # 注册或更新目标节点并绑定受管跳板别名（传 --jump none 可移除跳板）
-bash ~/.hermes/skills/ssh-vps-manage/scripts/ssh-vps.sh add <target_alias> <target_ip> --port <target_port> --user root --jump <jump_alias>
+bash $SKILL_DIR/scripts/ssh-vps.sh add <target_alias> <target_ip> --port <target_port> --user root --jump <jump_alias>
 ```
 
 ## 2. 客户端 SSH Config 标准写法
@@ -72,6 +72,6 @@ sshd -T | grep -E 'maxstartups|logingracetime'
 
 目标机往往已经授权了同一把机群公钥。先做只读指纹比对（两端各 `ssh-keygen -lf <该文件>`，看 `SHA256:` 字符串是否一致），一致就无需任何密钥搬运；只有缺公钥时才追加。**绝不要求用户把私钥贴出来或拷到别处**——私钥只在它原本所在的那台机器上使用。
 
-### 桌面端（Hermes Desktop）也在用这条链
+### 桌面端/图形客户端也在用这条链
 
 图形客户端/桌面端 SSH 表单只传别名或 `user@host:port`、不带 `-F` 时，读的就是客户端默认 SSH 配置：`~/.ssh/config` 里的 `Include ~/.ssh/vps.config` + 目标块里的 `ProxyJump` 会自动生效，不需要在表单里额外配置跳板。Windows 客户端若不支持 ControlMaster，复用收益会受限。

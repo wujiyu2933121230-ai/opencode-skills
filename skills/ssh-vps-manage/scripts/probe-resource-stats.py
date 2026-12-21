@@ -2,7 +2,9 @@
 """
 probe-resource-stats.py
 Extract host resource utilization stats (Current/Default, Average, Max, Min)
-using /opt/1panel/db/monitor.db if available, paired with live kernel counters.
+from an optional SQLite monitor database (tables: monitor_bases, monitor_networks,
+monitor_ios) passed via --db / MONITOR_DB; fall back to live snapshot commands
+when no database is available.
 """
 
 import os
@@ -13,7 +15,7 @@ def fmt_time(ts_str):
         return "-"
     return ts_str.split(".")[0]
 
-def probe_1panel_monitor(db_path="/opt/1panel/db/monitor.db"):
+def probe_monitor_db(db_path):
     if not os.path.exists(db_path):
         return None
     conn = None
@@ -119,7 +121,12 @@ def probe_1panel_monitor(db_path="/opt/1panel/db/monitor.db"):
                 pass
 
 def main():
-    m = probe_1panel_monitor()
+    import argparse
+    ap = argparse.ArgumentParser(description="Summarize resource metrics from an optional SQLite monitor DB")
+    ap.add_argument("--db", default=os.environ.get("MONITOR_DB", ""),
+                    help="path to SQLite monitor DB (or set MONITOR_DB)")
+    args = ap.parse_args()
+    m = probe_monitor_db(args.db) if args.db else None
     if m:
         print(f"统计范围: 连续采样 {m['count']} 次 ({m['start']} 至 {m['end']})")
         print(f"CPU使用率: 默认(当前)={m['cpu']['latest']:.2f}%, 平均={m['cpu']['avg']:.2f}%, 最高={m['cpu']['max']:.2f}% ({m['cpu']['max_t']}), 最低={m['cpu']['min']:.2f}%")
@@ -130,7 +137,7 @@ def main():
         print(f"磁盘写入(KB/s): 默认={m['io']['write_kb']['latest']:.2f}, 平均={m['io']['write_kb']['avg']:.2f}, 最高={m['io']['write_kb']['max']:.2f} ({m['io']['write_kb']['max_t']}), 最低={m['io']['write_kb']['min']:.2f}")
         print(f"磁盘读取(KB/s): 默认={m['io']['read_kb']['latest']:.2f}, 平均={m['io']['read_kb']['avg']:.2f}, 最高={m['io']['read_kb']['max']:.2f} ({m['io']['read_kb']['max_t']}), 最低={m['io']['read_kb']['min']:.2f}")
     else:
-        print("未检测到 1Panel 历史时序库，退回常规实时指标采集。")
+        print("未检测到监控时序库（可设置 MONITOR_DB 或 --db）；请用 uptime / free / df / ps 采集实时指标。")
 
 if __name__ == "__main__":
     main()

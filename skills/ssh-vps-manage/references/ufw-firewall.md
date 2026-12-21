@@ -1,6 +1,6 @@
-# UFW 防火墙管理（Hermes 执行版）
+# UFW 防火墙管理（SSH 执行版）
 
-用户不需要自己操作。用户说「给某台 VPS 开个端口 / 看下防火墙 / 封个 IP / 开启或关闭防火墙」时，Hermes 通过本 skill 的 SSH 通道在目标机上执行并回报。
+用户不需要自己操作。用户说「给某台 VPS 开个端口 / 看下防火墙 / 封个 IP / 开启或关闭防火墙」时，由 agent 通过本 skill 的 SSH 通道在目标机上执行并回报。
 
 ## When to Use
 
@@ -15,7 +15,8 @@
 先按本 skill 拿别名与密钥（`~/.ssh/vps.config` 别名、每机独立密钥 `~/.ssh/vps-keys/<alias>` 或兼容旧密钥 `~/.ssh/vps`；端口见该别名 `Port`，以 `vps.config` / `sshd -T` 为准。例如：
 
 ```bash
-VPS_SH=~/.hermes/skills/ssh-vps-manage/scripts/ssh-vps.sh
+SKILL_DIR=/path/to/ssh-vps-manage   # 改成实际安装目录
+VPS_SH="$SKILL_DIR/scripts/ssh-vps.sh"
 bash "$VPS_SH" connect <alias> 'ufw status verbose'
 ```
 

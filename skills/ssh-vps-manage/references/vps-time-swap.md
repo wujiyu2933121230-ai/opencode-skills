@@ -1,6 +1,6 @@
-# VPS 时间：北京时间 / Swap（Hermes 执行版）
+# VPS 时间：北京时间 / Swap（SSH 执行版）
 
-用户不需要自己执行。用户说「把某台机器时间设成北京时间并同步 / 建个 Swap / 删除 Swap / 设 swappiness」时，Hermes 通过本 skill 走 SSH 在目标机执行。
+用户不需要自己执行。用户说「把某台机器时间设成北京时间并同步 / 建个 Swap / 删除 Swap / 设 swappiness」时，由 agent 通过本 skill 走 SSH 在目标机执行。
 
 ## When to Use
 
@@ -99,7 +99,7 @@ swapon --show
 # 例：设为 10
 sysctl -w vm.swappiness=10
 cat > /etc/sysctl.d/99-vps-swap.conf <<'EOF'
-# 由 Hermes 设置
+# 由 agent 设置
 vm.swappiness = 10
 EOF
 cat /proc/sys/vm/swappiness

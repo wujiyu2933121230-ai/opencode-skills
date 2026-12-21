@@ -2,7 +2,7 @@
 
 ## When to Use
 
-在 INPUT policy 为 ACCEPT（全放行裸奔）的机器上起任何新服务（Web、反代、面板、Caddy 试点）之前；或迁移/下线面板前先补独立防火墙——面板的 `1PANEL_*` / `DOCKER*` 链随面板停用消失，没有这步就是端口裸奔。
+在 INPUT policy 为 ACCEPT（全放行裸奔）的机器上起任何新服务（Web、反代、面板、Caddy 试点）之前；或迁移/下线面板前先补独立防火墙——面板自建的自定义链 / `DOCKER*` 链随面板停用消失，没有这步就是端口裸奔。
 
 ## 前置取证（改任何规则前）
 
@@ -47,7 +47,7 @@ iptables -I INPUT 1 -p tcp -m multiport --dports 80,443 -j $CHAIN
 
 ### 面板 purge 后的孤儿链：先判引用再删
 
-- 1Panel 类面板卸载后常残留 `1PANEL_BASIC` / `1PANEL_BASIC_BEFORE` / `1PANEL_BASIC_AFTER`（后者带 `-p tcp -j DROP` 与 `-p udp -j DROP`）。无 jump 引用时完全是惰性的，但它是一个**装上就打死 80/443 的陷阱**：谁哪天把 `*_AFTER` 挂回 INPUT，全站当场断。
+- 面板或防火墙工具卸载后常残留自定义链（命名常见为 `*_BASIC` / `*_BASIC_BEFORE` / `*_BASIC_AFTER`，尾部带 `-p tcp -j DROP` 与 `-p udp -j DROP`）。无 jump 引用时完全是惰性的，但它是一个**挂回 INPUT 就打死 80/443 的陷阱**：谁哪天把 `*_AFTER` 挂回 INPUT，全站当场断。
 - 删前必须逐条判引用：`iptables-save | grep -E '^-A [^ ]+ .*-j <CHAIN>$'` 输出为空才能 `-F` + `-X`；同名的 `DOCKER*` 链如仍在 FORWARD 里被引用则只留不动。
 
 ## 验收（三层全过才算）
