@@ -90,7 +90,7 @@ bash "$VPS_SH" rm <alias>                                            # 仅从本
 
 ## 换 IP / 整机替换收尾
 
-1. 新 IP 先用该别名密钥直登并看 `uptime`；若 uptime 断了说明已重装，先按 `references/security-audit.md` 重新加固再继续。
+1. 新 IP 先用该别名密钥直登并看 `uptime`；若 uptime 断了说明已重装，重新做一遍 SSH 加固（`lock` 关密码、换端口、下发新密钥）再继续。
 2. 本地别名用 `bash "$VPS_SH" add <alias> <新IP> --user root --port <该别名端口>` 原地更新。`~/.ssh/vps.config` 含敏感配置，不要手工用文本编辑器批量改，统一走 `add`。
 3. DNS 记录逐条核对：改指向前备份快照，改后用多个公共解析器（`1.1.1.1`、`8.8.8.8`）复验。
 4. 若机器上跑着外部面板/监控 agent：检查其登记的主地址与 pull 地址是否同步更新；走域名的出向连接通常无需改。
@@ -121,7 +121,6 @@ bash "$VPS_SH" rm <alias>                                            # 仅从本
 
 ## 专题参考（`references/`）
 
-- 安全巡检、fail2ban 日志核验与假活排查、成段封禁持久化、`authorized_keys` 白名单清理 → `references/security-audit.md`
 - 批量无交互 `apt-get upgrade`、自动安全更新、磁盘清理与 `.sql` 备份归档 → `references/maintenance.md`
 - 跳板机 / ProxyJump / `ProxyCommand` 与“跳板配了但连不上”的三层排查 → `references/jump-host.md`
 - 客户端私钥体检与修复（权限、尾部换行/CRLF/编码、指纹反查、滞留连接清理） → `references/client-key-repair.md`；脚本 `scripts/keyfile-doctor.sh`
@@ -132,11 +131,9 @@ bash "$VPS_SH" rm <alias>                                            # 仅从本
 - 单点 HTTPS 延迟与边缘节点判定 → `references/endpoint-latency.md`
 - 机器级限速 htb + fq、root qdisc 所有权与开机恢复冲突 → `references/net-shaping.md`；口速实测 `scripts/portspeed.sh`
 - 对外暴露面实测与云安全组/容器端口三层取证 → `references/exposure-audit.md`
-- 安防验收：报“已加固”前用全新连接复验，并实测密码登录应得到 `Permission denied (publickey)` → `references/security-audit.md`
 
 ## 安全加固验收底线
 
-- `fail2ban` 判活要**两道都过**：① action 路径——用 TEST-NET 地址（如 `203.0.113.66`）触发 `banip`，检查 `nft list ruleset` 或 `iptables-save` 中出现该 IP，`unban` 后归零；② detection 路径——让真实失败登录触发 jail 的 `Total failed` 增长、`Banned IP list` 出现该 IP。
 - 报“已加固”前必须用 `-o ControlMaster=no -o ControlPath=none` 建全新连接复核，并实测密码登录被拒。
 - 报“哪些端口对公网开放”只认外部实测（从另一台机器发起 TCP 握手，并同时测一个已知开放端口做对照）；`ss` / `docker ps` 里的 `0.0.0.0` 不代表外网可达，云安全组/外部防火墙需单独确认。
 - `v6-only` / CGNAT 机器的公网暴露面以公网 IPv6 为准，v4 映射端口只是入口之一；IPv4 与 IPv6 暴露面分开报告。
@@ -152,5 +149,5 @@ bash "$VPS_SH" rm <alias>                                            # 仅从本
 
 - `ssh`、`ssh-keygen`（OpenSSH）
 - `expect`（密码下发公钥的交互）和 `sshpass`（`--password-stdin` 路径与手工 `sshpass -e`）
-- 远端：`systemd-run`（看门狗）、`sshd`；防火墙功能按需 `ufw` / `firewalld` / `nftables`
+- 远端：`systemd-run`（看门狗）、`sshd`；防火墙用 `ufw`
 - 安装示例：Debian/Ubuntu `apt install -y expect sshpass`；macOS `brew install expect`（sshpass 可用第三方 tap 或改用 `--password-stdin` 以外的手工公钥部署方式）

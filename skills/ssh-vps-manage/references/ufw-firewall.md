@@ -8,7 +8,7 @@
 - 拉黑 / 放行某个 IP
 - 安装、开启、关闭 UFW
 
-不适用：已在用自定义 iptables/nftables 规则的机器（先确认，别直接装 UFW）；主机安全审计走本 skill 的 `references/security-audit.md`。
+不适用：已在用自定义 iptables/nftables 规则的机器（先确认，别直接装 UFW）。
 
 ## 接入
 

@@ -13,7 +13,7 @@ ssh -F ~/.ssh/vps.config <alias> \
 
 - **耗时期望**：长期未更新、积压 50+ 包的节点耗时 2–3 分钟属正常解压与触发器耗时。
 - **后台等待**：若某节点任务在执行中途转入后台，使用 `process_manage(action='wait', session_id=...)` 等待收割结果，切勿重复下发造成 `dpkg` 锁冲突。
-- **例行自动更新策略**：周期性自动更新统一采用 `unattended-upgrades`（默认仅自动安装安全更新并保留本地修改过的配置文件，配置方法见 `references/security-audit.md`），避免在 crontab 中裸跑全量 `apt upgrade`。若节点存在历史 `apt upgrade` cron 条目，迁移至 `unattended-upgrades` 后将其移除。
+- **例行自动更新策略**：周期性自动更新统一采用 `unattended-upgrades`（默认仅自动安装安全更新并保留本地修改过的配置文件），避免在 crontab 中裸跑全量 `apt upgrade`。若节点存在历史 `apt upgrade` cron 条目，迁移至 `unattended-upgrades` 后将其移除。
 
 ### apt 全挂先查 dpkg --audit（grub-pc 半配置是高频元凶）
 
