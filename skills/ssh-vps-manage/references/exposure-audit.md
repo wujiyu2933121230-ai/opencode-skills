@@ -22,13 +22,14 @@ command -v docker >/dev/null && docker ps --format '{{.Names}}|{{.Image}}|{{.Por
 
 - `0.0.0.0:x` / `*:x`：进程自身没限制，**不等于**公网可达——还要过 INPUT 链、DOCKER 链、云厂商安全组三层。
 - `127.0.0.1:x`：只有本机与本机反代能到。
-- **先看防火墙模型再答「装新服务会不会暴露」**：`nft list ruleset` 看 input 链 policy 是 `accept` 还是 `drop`。policy accept + 黑名单集（fail2ban `f2b-table`、blocklist 整段 drop）的机器没有端口 allowlist，起任何 `*:80` 类监听即公网直通——台账里「这台机暴露面已收敛」可能只是「暂无监听者」，装上新服务那一刻口径就变（官方仓库装的 Caddy 自带 `:80` 占位欢迎页，此类机器上装完即外网 HTTP 200）。报暴露面时注明防火墙模型；要收暴露面须另建 allowlist，不能假设「没放行就不通」。
+- **先看防火墙模型再答「装新服务会不会暴露」**：机群统一用 UFW，先 `ufw status verbose` 看 `Default: deny (incoming)`（白名单模型，只有 `ufw allow` 过的端口才通）还是 `Status: inactive`；未装 UFW 的旧机再看 `nft list ruleset` 的 input policy 是 `accept` 还是 `drop`。UFW inactive、或 policy accept + 黑名单集（fail2ban `f2b-table`、blocklist 整段 drop）的机器没有端口 allowlist，起任何 `*:80` 类监听即公网直通——台账里「这台机暴露面已收敛」可能只是「暂无监听者」，装上新服务那一刻口径就变（官方仓库装的 Caddy 自带 `:80` 占位欢迎页，此类机器上装完即外网 HTTP 200）。报暴露面时注明防火墙模型；要收暴露面须另建 allowlist，不能假设「没放行就不通」。
 - 结论只接受实测：从**另一台机器**发起 TCP 握手成功才写 OPEN；失败写 closed/filtered 并注明探测发起位置与协议族。
+- 改防火墙（放行/封 IP/开 UFW）不在本篇范围，走 `references/ufw-firewall.md`。
 
 ## 三层过滤逐层取证
 
-1. **INPUT（宿主防火墙）**：`iptables -S | grep -E 'DROP|REJECT'` 加 `iptables -S <自定义链>`。`-P INPUT ACCEPT` 不代表全开，DROP 往往在自定义链里。若装过面板/管理面板，还要展开它写入的自定义链（常见为放行清单、业务放行、尾部 DROP 三段）。
-2. **DOCKER（容器发布）**：publish 到 `0.0.0.0` 的端口走 FORWARD + DNAT，某些面板/防火墙工具会写单独的 DOCKER 自定义链按端口 DROP。效果是公网不可达、`127.0.0.1` 与同机反代正常。所以 `docker ps` 显示 `0.0.0.0:8317->8317/tcp` 完全可能是假的，必须以外部握手为准（回环测试看不出差别，走不到 FORWARD）。
+1. **INPUT（宿主防火墙）**：先用 `ufw status verbose`（规则清单 + 默认策略）和 `ufw show raw`（实际落盘的 iptables 规则）。UFW 的规则都在 `ufw-*` 链里（`ufw-before-input` / `ufw-user-input` / `ufw-after-input` 尾部 DROP），所以 `iptables -S | grep -E 'DROP|REJECT'` 和 `iptables -S ufw-user-input` 仍要看；未用 UFW 的机器看 `iptables -S <自定义链>`。`-P INPUT ACCEPT` 不代表全开，DROP 往往在自定义链里。若装过面板/管理面板，还要展开它写入的自定义链（常见为放行清单、业务放行、尾部 DROP 三段）。
+2. **DOCKER（容器发布）**：**UFW 管不到 Docker 发布端口**（走 nat + FORWARD，不进 `ufw-user-input`，`ufw status` 里没有也不代表外网不通），要单独查这一层。publish 到 `0.0.0.0` 的端口走 FORWARD + DNAT，某些面板/防火墙工具会写单独的 DOCKER 自定义链按端口 DROP。效果是公网不可达、`127.0.0.1` 与同机反代正常。所以 `docker ps` 显示 `0.0.0.0:8317->8317/tcp` 完全可能是假的，必须以外部握手为准（回环测试看不出差别，走不到 FORWARD）。
 3. **上游安全组**：本机规则明确放行、外部却不通，就是厂商侧没放行。本机取不到证据，报告里写“需控制台确认”，不要猜成“已加固”。
 
 ## 探测方法本身的三个坑
