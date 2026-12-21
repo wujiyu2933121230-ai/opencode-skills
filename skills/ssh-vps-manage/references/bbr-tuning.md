@@ -8,7 +8,7 @@
 - 用户问「这台 BBR 生效了吗」「要不要开」「怎么还原」
 - 需要回滚已写入的 BBR 配置
 
-不适用：换内核 / BBRv3、DNS 设置、IPv6 开关（走本 skill 对应的 DNS/IPv6 参考文档）。
+不适用：DNS 设置、IPv6 开关（走本 skill 对应的 DNS/IPv6 参考文档）。内核固定用发行版默认（Debian 13 自带 BBR），不换内核、不上 BBRv3。
 
 ## 执行方式（通过 SSH）
 
@@ -88,7 +88,7 @@ tc qdisc show dev $(ip route show default | awk '{for(i=1;i<=NF;i++)if($i=="dev"
 ```
 
 - `status`/`check` 里出现 `MISMATCH` 就是没生效：先看 `/etc/sysctl.conf` 是否还有同名键、`/etc/sysctl.d` 是否有排序更后的文件。
-- 想看真实收益，用 `nstat -az | grep -E 'TcpOutSegs|TcpRetransSegs'` 与前后 iperf3/实际下载对比；不要凭设置成功就宣称提速。深入判读（BBR 版本、BDP、sysctl 排序坑）见本 skill 的 `references/kernel-net-tuning.md`。
+- 想看真实收益，用 `nstat -az | grep -E 'TcpOutSegs|TcpRetransSegs'` 与前后 iperf3/实际下载对比；不要凭设置成功就宣称提速。
 
 ## 脚本维护与测试
 
@@ -102,4 +102,4 @@ tc qdisc show dev $(ip route show default | awk '{for(i=1;i<=NF;i++)if($i=="dev"
 - `apply` 返回非 0：脚本已经尝试回滚；再跑 `status` 确认，不要连续重试 apply。
 - `revert` 会恢复本次 apply 前的配置文件和**当时的运行时值**，之后 `status` 应回到原值。
 - 手工兜底：删除 `/etc/sysctl.d/zzz-vps-net.conf`，恢复 `/root/vps-bbr-backup/conf.bak`（原来没有该文件则不存在），再按 `/root/vps-bbr-backup/prev.txt` 逐键 `sysctl -w`。
-- 不要把换内核 / 换 BBRv3 当成顺手优化。
+- 不换内核、不上 BBRv3：内核固定用发行版默认（Debian 13 自带 BBR）。
