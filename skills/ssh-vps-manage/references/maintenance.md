@@ -32,7 +32,7 @@ ssh -F ~/.ssh/vps.config <alias> \
    - 旧内核：运行第三方内核（如 XanMod）的机器常残留多个发行版旧内核（单个 `/lib/modules/*` 约 400MB）。先 `dpkg -l | grep linux-image` 确认至少保留最新一个官方内核作保底，再执行 `DEBIAN_FRONTEND=noninteractive apt-get autoremove --purge -y`。
 4. **Systemd 日志与临时文件**：`journalctl --vacuum-time=3d`；排查 `/tmp` 超过 3 天的排障产物及 `/opt` 下已无对应服务/容器的游离目录。
    - **journal 是 fail2ban / sshd 的取证来源，别为几十 MB 删它**：磁盘还有几十 GB 空闲时，把 125M 压到 57M 只省 67M，却会一起吃掉失败登录与爆破记录（`fail2ban-client status` 的 `Total failed`、封禁溯源全依赖它）。要长期压体积用 `journald.conf` 的 `SystemMaxUse=50M` 让它自己滚动，而不是事后 vacuum。动过就在台账写清现行值，别留「vacuum 未执行」这种过期结论。
-   - `/var/run/reboot-required` 存在不等于欠重启：先 `apt list --upgradable` 确认待装包，0 个就是上次升级留下的过期标记，可删；别据此安排重启窗口。
+   - `/var/run/reboot-required` 的判读见 `references/host-health-check.md`：`/run` 是 tmpfs，该文件必是本次 uptime 内写的，`apt list --upgradable` 为 0 不能证明它是过期标记——先比 `uname -r` 与 `/boot/vmlinuz-*` 的最新版本，内核不一致就是真待重启，问用户何时重启，别直接删。
 
 ### 数据库备份防误删红线（强制执行）
 - 遇到 `.sql`、`.dump`、`.sqlite` 等数据库转储或备份文件，**严禁直接在远端删除**。
