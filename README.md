@@ -18,6 +18,11 @@ mkdir -p ~/.hermes/skills && cp -r skills/ssh-vps-manage ~/.hermes/skills/
 - Verify the install: the skill shows up in the agent's skill list as `ssh-vps-manage`, or check `ls ~/.claude/skills/ssh-vps-manage/SKILL.md`.
 - Symlinking (`ln -sfn "$PWD/skills/ssh-vps-manage" ~/.claude/skills/ssh-vps-manage`) keeps the checkout live; copying is safer if the agent does not follow symlinks.
 
+## Requirements
+
+- Local: `bash`, `ssh`, `ssh-keygen` (OpenSSH), and a working `python3` or `python` (SSH config editing; on Windows use a real Python install, not the app-store stub). `expect` and `sshpass` for password-based key deployment.
+- Remote: Debian/Ubuntu Linux with systemd.
+
 ## Layout
 
 - `skills/ssh-vps-manage/SKILL.md` — entry point, command reference, safety rules, verification

@@ -92,19 +92,38 @@ new_alias_keypair() {
   ensure_keypair
 }
 
-random_high_port() {
-  # 20000-29999：避开 32768+ 临时端口池、K8s NodePort 30000-32767，以及区间内常见服务端口
-  local p
-  while :; do
-    p=$(python3 -c 'import random; print(random.randint(20000, 29999))' 2>/dev/null || echo 0)
-    if [[ "$p" =~ ^[0-9]+$ ]] && [ "$p" -ge 20000 ] && [ "$p" -le 29999 ]; then
-      case "$p" in
-        20000|2222|2375|2376|2379|2380|25565|27017) continue ;;
-      esac
-      printf '%s' "$p"
-      return 0
+PYTHON_BIN=""
+# 选一个真正能跑的 Python：Windows 的 python3 常是应用商店占位 stub（command -v 能过但执行即失败）
+python_bin() {
+  if [[ -n "$PYTHON_BIN" ]]; then printf '%s' "$PYTHON_BIN"; return 0; fi
+  local c
+  for c in python3 python; do
+    if command -v "$c" >/dev/null 2>&1 && "$c" -c 'print(1)' >/dev/null 2>&1; then
+      PYTHON_BIN="$c"; printf '%s' "$PYTHON_BIN"; return 0
     fi
   done
+  return 1
+}
+
+random_high_port() {
+  # 20000-29999：避开 32768+ 临时端口池、K8s NodePort 30000-32767，以及区间内常见服务端口
+  # 有可用 Python 就用它取随机；没有则退回 bash $RANDOM（绝不无限循环）
+  local p="" py try
+  for try in 1 2 3 4 5 6 7 8 9 10; do
+    p=""
+    if py="$(python_bin)"; then
+      p=$("$py" -c 'import random; print(random.randint(20000, 29999))' 2>/dev/null) || p=""
+    fi
+    if ! [[ "$p" =~ ^[0-9]+$ ]] || [ "$p" -lt 20000 ] || [ "$p" -gt 29999 ]; then
+      p=$(( 20000 + (RANDOM % 10000) ))
+    fi
+    case "$p" in
+      20000|2222|2375|2376|2379|2380|25565|27017) continue ;;
+    esac
+    printf '%s' "$p"
+    return 0
+  done
+  printf '%s' 29022
 }
 
 # 把别名块里的 ProxyJump 值翻译成无复用的 ProxyCommand（适配 -F /dev/null 探针与直连改配置）。
@@ -295,7 +314,9 @@ ensure_ssh_config_layout() {
 
 # 统一 Python 配置引擎（负责 Include 注入、Host * 迁移、增删改查、保留自定义指令与模糊匹配）
 cfg_py() {
-  python3 - "$@" <<'PY'
+  local py
+  py="$(python_bin)" || { echo "ERROR: 需要可用的 python3（或 python）来读写 SSH 配置" >&2; return 127; }
+  "$py" - "$@" <<'PY'
 import re
 import sys
 from pathlib import Path
@@ -674,7 +695,10 @@ add_cmd() {
   else
     new_alias_keypair "$alias" || { echo "ERROR: failed to generate per-host key for $alias" >&2; exit 1; }
   fi
-  add_alias "$alias" "$host" "$user" "$port" "$jump"
+  if ! add_alias "$alias" "$host" "$user" "$port" "$jump"; then
+    echo "ERROR: failed to write alias '$alias' into $SSH_CONFIG (config not updated)" >&2
+    exit 1
+  fi
   local resolved _h _p _u eff_jump=""
   resolved=$(resolve_alias_host "$alias")
   IFS='|' read -r _h _p _u eff_jump <<< "$resolved"
@@ -1079,7 +1103,10 @@ REMOTE
       echo "FAIL: new port $newport responds, but failed to disarm rollback watchdog — remote will revert to port $port within ${ROLLBACK_TIMEOUT}s. Local alias NOT updated." >&2
       exit 1
     fi
-    add_alias "$alias_hit" "$host" "$user" "$newport"
+    if ! add_alias "$alias_hit" "$host" "$user" "$newport"; then
+      echo "FAIL: new port $newport works but writing alias '$alias_hit' failed; update vps.config manually (Port $newport)." >&2
+      exit 1
+    fi
     echo "OK: $alias_hit is now on port $newport (alias updated, watchdog disarmed). Old port $port closed."
     echo "Connect with: $SCRIPT_NAME $alias_hit"
   else
@@ -1321,8 +1348,8 @@ main() {
   if [[ "$cmd" == "init-key" || "$cmd" == "initkey" || "$cmd" == "keygen" ]]; then
     shift; init_key_cmd "$@"; return $?
   fi
-  if ! command -v python3 >/dev/null 2>&1; then
-    echo "ERROR: 'python3' is required but not found. Install: apt install -y python3" >&2
+  if ! python_bin >/dev/null; then
+    echo "ERROR: 需要可用的 python3（或 python）；Windows 上请安装真实 Python（应用商店占位 stub 不算）。Debian/Ubuntu: apt install -y python3" >&2
     exit 127
   fi
 

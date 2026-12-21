@@ -2,7 +2,7 @@
 name: ssh-vps-manage
 description: "Manage VPS servers over SSH: register hosts and per-host keys, switch SSH ports, lock password login, run read-only health checks, tune BBR, manage UFW firewall rules, set DNS/IPv6/address preference, configure timezone and swap, set up Caddy reverse proxy/static sites and TLS, manage Docker containers, run apt upgrades and disk cleanup, and reinstall Debian 13. Use when the user asks to SSH into or manage a VPS, add a new server alias, change the SSH port, harden login, check server status or resource usage, enable BBR, open firewall ports with UFW, change DNS or disable IPv6, resize swap, deploy Caddy sites, clean up Docker or disk space, or reinstall a VPS. 触发词：VPS、服务器、SSH、远程登录、跳板机、密钥、改端口、SSH 加固、巡检、BBR、防火墙、UFW、放行端口、DNS、IPv6、Swap、Caddy、反向代理、证书、Docker、清理磁盘、系统更新、重装 Debian 13。"
 license: MIT
-compatibility: "Requires bash, ssh, ssh-keygen (OpenSSH) locally; expect and sshpass for password-based key deployment; remote hosts are Debian/Ubuntu Linux with systemd. Works on Linux, macOS, and Windows via Git Bash or WSL. Optional on remote: python3, ufw, Caddy, Docker."
+compatibility: "Requires bash, ssh, ssh-keygen (OpenSSH) and a working python3 or python locally (used for SSH config editing; Windows app-store stub does not count); expect and sshpass for password-based key deployment. Remote hosts: Debian/Ubuntu Linux with systemd. Works on Linux, macOS, and Windows via Git Bash or WSL. Optional on remote: python3, ufw, Caddy, Docker."
 metadata:
   author: ssh-vps-manage contributors
   version: "1.0.0"
@@ -145,6 +145,7 @@ bash "$VPS_SH" rm <alias>                                            # 仅从本
 ## 运行依赖
 
 - `ssh`、`ssh-keygen`（OpenSSH）
+- `python3`（或 `python`）：读写 `vps.config` 的配置引擎；启动时会实跑 `-c 'print(1)'` 探测，Windows 应用商店占位 stub 会被跳过。无可用 Python 时仅随机端口退回纯 bash `$RANDOM`，其余配置命令报错退出
 - `expect`（密码下发公钥的交互）和 `sshpass`（`--password-stdin` 路径与手工 `sshpass -e`）
 - 远端：`systemd-run`（看门狗）、`sshd`；防火墙用 `ufw`
 - 安装示例：Debian/Ubuntu `apt install -y expect sshpass`；macOS `brew install expect`（sshpass 可用第三方 tap 或改用 `--password-stdin` 以外的手工公钥部署方式）

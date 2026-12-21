@@ -94,7 +94,7 @@ fi
   grep -q "ControlMaster auto" "$SSH_VPS_CONFIG" &&
   ! grep -qE "^Host \*$" "$SSH_VPS_CONFIG" &&
   [[ -f "$HOME/.ssh/vps-keys/demo-node" && -f "$HOME/.ssh/vps-keys/demo-node.pub" ]] &&
-  grep -qF "IdentityFile $HOME/.ssh/vps-keys/demo-node" "$SSH_VPS_CONFIG"
+  grep -qE "IdentityFile .*\.ssh/vps-keys/demo-node$" "$SSH_VPS_CONFIG"
 )
 if [[ $? -eq 0 ]]; then
   total=$((total + 1)); passed=$((passed + 1))
