@@ -4,7 +4,19 @@ A generic agent skill for managing VPS instances over SSH: per-alias SSH access,
 
 ## Install
 
-Copy `skills/ssh-vps-manage` into any skills directory your agent uses (the skill is location-independent; set `SKILL_DIR` to its directory before running commands).
+Copy or symlink `skills/ssh-vps-manage` into the skills directory your agent loads, then restart the agent/session so the skill list refreshes (the skill is location-independent; set `SKILL_DIR` to its directory before running commands).
+
+```bash
+# Claude Code
+mkdir -p ~/.claude/skills && cp -r skills/ssh-vps-manage ~/.claude/skills/
+
+# Hermes Agent
+mkdir -p ~/.hermes/skills && cp -r skills/ssh-vps-manage ~/.hermes/skills/
+```
+
+- Windows: run the same commands in Git Bash (paths are `~/.claude/skills/` or `~/.hermes/skills/` inside Git Bash).
+- Verify the install: the skill shows up in the agent's skill list as `ssh-vps-manage`, or check `ls ~/.claude/skills/ssh-vps-manage/SKILL.md`.
+- Symlinking (`ln -sfn "$PWD/skills/ssh-vps-manage" ~/.claude/skills/ssh-vps-manage`) keeps the checkout live; copying is safer if the agent does not follow symlinks.
 
 ## Layout
 

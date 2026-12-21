@@ -1,15 +1,14 @@
 ---
 name: ssh-vps-manage
-description: "Manage VPS via SSH: tuning, firewall, Caddy, Docker."
-version: 1.0.0
-author: ssh-vps-manage contributors
+description: "Manage VPS servers over SSH: register hosts and per-host keys, switch SSH ports, lock password login, run read-only health checks, tune BBR, manage UFW firewall rules, set DNS/IPv6/address preference, configure timezone and swap, set up Caddy reverse proxy/static sites and TLS, manage Docker containers, run apt upgrades and disk cleanup, and reinstall Debian 13. Use when the user asks to SSH into or manage a VPS, add a new server alias, change the SSH port, harden login, check server status or resource usage, enable BBR, open firewall ports with UFW, change DNS or disable IPv6, resize swap, deploy Caddy sites, clean up Docker or disk space, or reinstall a VPS. 触发词：VPS、服务器、SSH、远程登录、跳板机、密钥、改端口、SSH 加固、巡检、BBR、防火墙、UFW、放行端口、DNS、IPv6、Swap、Caddy、反向代理、证书、Docker、清理磁盘、系统更新、重装 Debian 13。"
 license: MIT
-platforms: [linux, macos]
+compatibility: "Requires bash, ssh, ssh-keygen (OpenSSH) locally; expect and sshpass for password-based key deployment; remote hosts are Debian/Ubuntu Linux with systemd. Works on Linux, macOS, and Windows via Git Bash or WSL. Optional on remote: python3, ufw, Caddy, Docker."
 metadata:
+  author: ssh-vps-manage contributors
+  version: "1.0.0"
   hermes:
     tags: [ssh, vps, devops, server, security, bbr, ufw, dns, caddy, docker]
 ---
-
 # SSH VPS Manage
 
 通过本地 `~/.ssh/vps.config`（由 `~/.ssh/config` 自动 `Include`）统一管理多台 VPS 的接入、SSH 加固、并发巡检与日常运维，固定 `IdentityAgent /dev/null` 隔离外部 ssh-agent。
