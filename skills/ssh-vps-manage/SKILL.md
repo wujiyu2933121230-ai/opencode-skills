@@ -128,7 +128,7 @@ bash "$VPS_SH" rm <alias>                                            # 仅从本
 - 主机报错只读诊断（负载/OOM/failed unit/journal 聚合）、状态快照 → `references/host-health-check.md`；脚本 `scripts/host-status-snapshot.sh`
 - 时钟同步故障（`timedatectl`/`chronyc`、UDP 123 被封锁、NTS over TCP 4460） → `references/clock-sync.md`
 - 失联 / 单协议族不通 / IP 被墙的分级排查与对照组取证 → `references/unreachable-host-triage.md`
-- 三网/回程路由测试与报告归档 → `references/route-testing.md`；双栈 TCP 握手时延对比用 `scripts/tcp-latency.py`
+- 双栈 TCP 握手时延对比 → `scripts/tcp-latency.py`
 - 单点 HTTPS 延迟与边缘节点判定 → `references/endpoint-latency.md`
 - 机器级限速 htb + fq、root qdisc 所有权与开机恢复冲突 → `references/net-shaping.md`；口速实测 `scripts/portspeed.sh`
 - 对外暴露面实测与云安全组/容器端口三层取证 → `references/exposure-audit.md`
