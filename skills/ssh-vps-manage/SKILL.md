@@ -36,7 +36,7 @@ metadata:
 
 ## 命令速查
 
-设 `VPS_SH="~/.hermes/skills/ssh-vps-manage/scripts/ssh-vps.sh"`，结果以 `OK:`/`Done:` 或 `FAIL:`/`ERROR:` + 非零退出码判定：
+设 `VPS_SH="$HOME/.hermes/skills/ssh-vps-manage/scripts/ssh-vps.sh"`，结果以 `OK:`/`Done:` 或 `FAIL:`/`ERROR:` + 非零退出码判定：
 
 ```bash
 bash "$VPS_SH" init-key                                              # 可选：生成兼容旧机的默认密钥 ~/.ssh/vps（已存在不覆盖）

@@ -177,7 +177,7 @@ fi
 echo "[4/12] 1Panel authorized_keys whitelist atomic cleanup (#4)"
 docker exec "$CID" bash -c '
   mkdir -p /opt/1panel
-  echo "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAI1PanelMockKey000000000000000000000000000000 root@a.baidu.com" >> ~/.ssh/authorized_keys
+  echo "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAI1PanelMockKey000000000000000000000000000000 panel@example.com" >> ~/.ssh/authorized_keys
   echo "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIAttackerRogueKey000000000000000000000000000 rogue@evil" >> ~/.ssh/authorized_keys
 '
 PUBKEY_Q="$(printf '%q' "$(cat "$E2E_PUB_PATH")")"
@@ -192,7 +192,7 @@ trap 'rm -f "$TMP_AK"' EXIT
 {
   printf '%s\n' "$MANAGED_PUB"
   if [ -d /opt/1panel ] || command -v 1pctl >/dev/null 2>&1; then
-    grep -E 'root@a\.baidu\.com' "$AK" || true
+    grep -E 'panel@example\.com' "$AK" || true
   fi
 } | awk 'NF && !seen[$0]++' > "$TMP_AK"
 [ -s "$TMP_AK" ]
@@ -202,7 +202,7 @@ CLEAN_AK
 
 ak_after="$(docker exec "$CID" bash -c 'cat ~/.ssh/authorized_keys')"
 bak_count="$(docker exec "$CID" sh -c 'ls -1 ~/.ssh/authorized_keys.bak.* 2>/dev/null | wc -l')"
-if echo "$ak_after" | grep -q "root@a.baidu.com" \
+if echo "$ak_after" | grep -q "panel@example.com" \
    && ! echo "$ak_after" | grep -q "rogue@evil" \
    && [[ "$bak_count" -ge 1 ]] \
    && bash "$VPS_SH" status e2e-vps >/dev/null 2>&1; then

@@ -156,7 +156,7 @@ ssh -F ~/.ssh/vps.config <alias> "cat ~/.ssh/authorized_keys && echo '---' && ss
 
 ### 白名单规则与 1Panel 兼容约定
 - **严禁使用 `echo '<pubkey>' > ~/.ssh/authorized_keys` 直接覆盖**：一是非原子写入易损坏文件；二是会误删受管面板自身注入的密钥。
-- **已安装 1Panel 的机器**（存在 `/opt/1panel` 或 `1pctl`）：1Panel 安装时会在 `authorized_keys` 中注入供面板 Web 终端连接本机使用的密钥（注释字段常形如 `root@a.baidu.com`，仅作注释标识而非外部域名）。清理陌生或重复密钥时**必须将该面板密钥纳入白名单保留**，否则面板内置终端会失效。
+- **已安装 1Panel 的机器**（存在 `/opt/1panel` 或 `1pctl`）：1Panel 安装时会在 `authorized_keys` 中注入供面板 Web 终端连接本机使用的密钥（注释字段常形如 `panel@example.com`，仅作注释标识而非外部域名）。清理陌生或重复密钥时**必须将该面板密钥纳入白名单保留**，否则面板内置终端会失效。
 
 ### 安全原子更新与非复用验证流程
 1. 在远端备份原文件为 `~/.ssh/authorized_keys.bak.<timestamp>`。
