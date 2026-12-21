@@ -126,7 +126,6 @@ bash "$VPS_SH" rm <alias>                                            # 仅从本
 - 客户端私钥体检与修复（权限、尾部换行/CRLF/编码、指纹反查、滞留连接清理） → `references/client-key-repair.md`；脚本 `scripts/keyfile-doctor.sh`
 - 主机报错只读诊断（负载/OOM/failed unit/journal 聚合）、状态快照 → `references/host-health-check.md`；脚本 `scripts/host-status-snapshot.sh`
 - 时钟同步故障（`timedatectl`/`chronyc`、UDP 123 被封锁、NTS over TCP 4460） → `references/clock-sync.md`
-- 双栈 TCP 握手时延对比 → `scripts/tcp-latency.py`
 - 单点 HTTPS 延迟与边缘节点判定 → `references/endpoint-latency.md`
 - 机器级限速 htb + fq、root qdisc 所有权与开机恢复冲突 → `references/net-shaping.md`；口速实测 `scripts/portspeed.sh`
 - 对外暴露面实测与云安全组/容器端口三层取证 → `references/exposure-audit.md`

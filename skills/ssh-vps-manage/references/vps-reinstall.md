@@ -17,7 +17,7 @@
 
 1. **明确确认**：动手前先向用户确认：目标别名、清空整块系统盘、现有服务/脚本会全部消失、重装后使用新的随机高端口与本机专属新密钥、装完要不要恢复服务；并提醒「确认商家控制台/VNC 可以进，网络起不来只能靠面板救」。
 2. **先备份**：在目标机打包关键配置并拉回本地（不要打印内容）：
-   - `/etc/ssh/sshd_config` 及 `sshd_config.d/`、`/etc/network/interfaces`、`/etc/systemd/system/`、`/etc/fail2ban`、`/etc/iptables`（如有）、`/usr/local/bin` 与 `/usr/local/sbin` 下自建脚本、`/root` 下自建脚本、crontab、`dpkg --get-selections`
+   - `/etc/ssh/sshd_config` 及 `sshd_config.d/`、`/etc/network/interfaces`、`/etc/systemd/system/`、`/etc/iptables`（如有）、`/usr/local/bin` 与 `/usr/local/sbin` 下自建脚本、`/root` 下自建脚本、crontab、`dpkg --get-selections`
    - 应用配置目录（如 `/etc/<app>`、`/opt/<app>`）按需打包；存本地 `~/vps-predd-backups/<alias>-predd-<date>/`，校验 tar 可读且体积合理。
 3. **准备该机专属新密钥（不复用共享密钥）**：
    - 若 `~/.ssh/vps-keys/<alias>` 不存在，本机生成 ed25519 专用密钥（加入注释方便辨认）：
