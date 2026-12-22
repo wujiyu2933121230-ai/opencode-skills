@@ -25,7 +25,10 @@ jobs:
         run: python skills/ssh-vps-manage/scripts/validate-skill.py
 
       - name: Bash syntax check
-        run: bash -n skills/ssh-vps-manage/scripts/*.sh
+        run: |
+          for f in skills/ssh-vps-manage/scripts/*.sh; do
+            bash -n "$f"
+          done
 
       - name: Offline regression tests
         run: bash skills/ssh-vps-manage/scripts/verify-skill.sh

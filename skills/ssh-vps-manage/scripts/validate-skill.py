@@ -4,6 +4,7 @@
 Checks frontmatter (YAML), Agent Skills size limits, referenced files, and
 that every reference document has a When to Use section.
 """
+import json
 import re
 import sys
 from pathlib import Path
@@ -22,7 +23,8 @@ DESCRIPTION_MAX = 1024
 DESCRIPTION_TARGET = 700  # repo convention: leave headroom under the spec limit
 COMPATIBILITY_MAX = 500
 NAME_RE = re.compile(r"^[a-z0-9]+(?:-[a-z0-9]+)*$")
-LINK_RE = re.compile(r"(?<![\w./-])((?:references/[A-Za-z0-9_.-]+\.md)|(?:scripts/[A-Za-z0-9_.-]+\.(?:sh|py)))")
+LINK_RE = re.compile(r"(?<![\w.-])((?:references/[A-Za-z0-9_.-]+\.md)|(?:scripts/[A-Za-z0-9_.-]+\.(?:sh|py)))")
+ALLOWED_TOP_LEVEL = {"name", "description", "license", "compatibility", "metadata", "allowed-tools"}
 
 errors = []
 warnings = []
@@ -60,6 +62,10 @@ def main():
         error("frontmatter must be a YAML mapping")
         return finish(0)
 
+    unexpected = sorted(set(fm) - ALLOWED_TOP_LEVEL)
+    if unexpected:
+        error(f"unexpected frontmatter key(s): {', '.join(unexpected)}")
+
     name = fm.get("name")
     if not isinstance(name, str) or not NAME_RE.match(name) or len(name) > 64:
         error(f"invalid name: {name!r} (lowercase letters/digits/hyphens, <=64 chars)")
@@ -76,6 +82,8 @@ def main():
             error(f"description too long: {n} > {DESCRIPTION_MAX}")
         elif n > DESCRIPTION_TARGET:
             warn(f"description is {n} chars (> {DESCRIPTION_TARGET} target; still under the {DESCRIPTION_MAX} limit)")
+        if re.search(r"[<>]", description):
+            error("description must not contain '<' or '>' (XML tags)")
 
     compatibility = fm.get("compatibility")
     if compatibility is not None:
@@ -117,6 +125,32 @@ def main():
     for doc, rel in sorted(missing):
         error(f"{doc}: linked file does not exist: {rel}")
     print(f"OK: {len(linked)} linked files checked")
+
+    # Trigger evals, if present, must be a JSON array of {query, should_trigger}.
+    triggers = SKILL_DIR / "evals" / "triggers.json"
+    if triggers.is_file():
+        try:
+            data = json.loads(triggers.read_text(encoding="utf-8"))
+        except json.JSONDecodeError as exc:
+            error(f"evals/triggers.json is not valid JSON: {exc}")
+        else:
+            if not isinstance(data, list) or not data:
+                error("evals/triggers.json must be a non-empty JSON array")
+            else:
+                pos = neg = 0
+                for i, item in enumerate(data, 1):
+                    if not isinstance(item, dict):
+                        error(f"evals/triggers.json[{i}] must be an object")
+                        continue
+                    if not isinstance(item.get("query"), str) or not item["query"].strip():
+                        error(f"evals/triggers.json[{i}] needs a non-empty string 'query'")
+                    if not isinstance(item.get("should_trigger"), bool):
+                        error(f"evals/triggers.json[{i}] needs a boolean 'should_trigger'")
+                    elif item["should_trigger"]:
+                        pos += 1
+                    else:
+                        neg += 1
+                print(f"OK: evals/triggers.json = {len(data)} queries ({pos} should_trigger, {neg} should_not_trigger)")
 
     return finish(len(docs))
 

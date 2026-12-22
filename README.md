@@ -20,7 +20,7 @@ mkdir -p ~/.hermes/skills && cp -r skills/ssh-vps-manage ~/.hermes/skills/
 
 ## Requirements
 
-- Local: `bash`, `ssh`, `ssh-keygen` (OpenSSH), and a working `python3` or `python` (SSH config editing; on Windows use a real Python install, not the app-store stub). `expect` for password-based key deployment (Git Bash does not bundle it; use WSL or append the public key manually). `sshpass` is optional.
+- Local: `bash`, `ssh`, `ssh-keygen` (OpenSSH), and a working `python3` or `python` (SSH config editing; on Windows use a real Python install, not the app-store stub). `PyYAML` for `scripts/validate-skill.py` (`pip install pyyaml`). `expect` for password-based key deployment (Git Bash does not bundle it; use WSL or append the public key manually). `sshpass` is optional.
 - Remote: Debian/Ubuntu Linux with systemd.
 
 ## Layout
