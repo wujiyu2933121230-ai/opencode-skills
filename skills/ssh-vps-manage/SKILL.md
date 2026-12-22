@@ -2,10 +2,10 @@
 name: ssh-vps-manage
 description: "Manage VPS servers over SSH: initialize a fresh VPS (per-host key, lock password login, SSH port switch, UFW firewall, DNS/IPv6, timezone, swap, optional BBR), plus health checks, Caddy/TLS, Docker, apt upgrades and disk cleanup. Use when the user asks to SSH into a VPS, provision a new server, harden login, change the SSH port, open firewall ports, change DNS/IPv6, resize swap, deploy Caddy, or clean up Docker/disk. 触发词：VPS、初始化、新机初始化、新机开荒、开荒、新服务器配置、provision/bootstrap、服务器、SSH、远程登录、跳板机、密钥、改端口、SSH 加固、巡检、BBR、防火墙、UFW、放行端口、DNS、IPv6、Swap、Caddy、反向代理、证书、Docker、清理磁盘、系统更新。Use whenever any of these comes up, even if the user doesn't explicitly name a skill."
 license: MIT
-compatibility: "Requires bash, ssh, ssh-keygen (OpenSSH) and a working python3 or python locally (used for SSH config editing; Windows app-store stub does not count); expect for password-based key deployment (not bundled with Git Bash — use WSL or append the public key manually). Remote hosts: Debian/Ubuntu Linux with systemd. Works on Linux, macOS, and Windows via Git Bash or WSL. Optional on remote: python3, ufw, Caddy, Docker."
+compatibility: "Requires bash, ssh, ssh-keygen (OpenSSH) and a working python3 or python locally (used for SSH config editing; Windows app-store stub does not count); expect for password-based key deployment (not bundled with Git Bash — use WSL or append the public key manually). Remote hosts: Debian 13 (Ubuntu 22.04+ works too) with systemd. Works on Linux, macOS, and Windows via Git Bash or WSL. The init installs base tools (git, python3, ufw…); Caddy/Docker optional, installed separately."
 metadata:
   author: ssh-vps-manage contributors
-  version: "1.2.0"
+  version: "1.2.1"
   hermes:
     tags: [ssh, vps, devops, server, security, bbr, ufw, dns, caddy, docker]
 ---
@@ -83,7 +83,7 @@ bash "$VPS_SH" rm <alias>                                            # 仅从本
 
 1. 不需要先 `init-key`：`add` 对全新别名会自动生成 `~/.ssh/vps-keys/<alias>` 独立密钥并写入 `vps.config`。
 2. 通过 `VPS_SSH_PASSWORD` 或 `--password-stdin` 执行 `add <alias> <ip> --port <port>`（自动用新密钥下发公钥并做无复用探针验证）。
-3. 确认 `status <alias>` 返回 `online` 后，按需执行 `lock <alias>` 和 `port <alias>`；从本地/远端依赖安装、接入到加固、端口、UFW、DNS、时间、Swap、BBR 的完整固定顺序与验收见 `references/vps-initialization.md`。
+3. 确认 `status <alias>` 返回 `online` 后，按需执行 `lock <alias>` 和 `port <alias>`；从本地依赖检查、接入、只读预检、远端基础工具安装到加固、端口、UFW、DNS、时间、Swap、BBR 的完整固定顺序与验收见 `references/vps-initialization.md`。
 
 - **别名约束**：仅允许 ASCII 字母、数字、`.`、`_`、`-`；非 ASCII 主机名映射为等价 ASCII 别名。
 

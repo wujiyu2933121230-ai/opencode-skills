@@ -43,9 +43,14 @@ export VPS_SH="$SKILL_DIR/scripts/ssh-vps.sh"
 ## 0. 本地依赖（在运行 skill 的电脑上）
 
 ```bash
-for c in bash ssh ssh-keygen python3 expect; do
+for c in bash ssh ssh-keygen expect; do
   command -v "$c" >/dev/null 2>&1 || echo "missing: $c"
 done
+py=""
+for c in python3 python; do
+  command -v "$c" >/dev/null 2>&1 && "$c" -c 'print(1)' >/dev/null 2>&1 && { py="$c"; break; }
+done
+[ -n "$py" ] || echo "missing: python3/python (need a working Python 3)"
 ```
 
 - `python3`（或 `python`）：`ssh-vps.sh` 读写 `vps.config` 必需；缺失时 `add`/`lock`/`port` 等配置命令会直接报错（仅随机端口有纯 bash 兜底）。Debian/Ubuntu 装 `python3` 即可，不需要 `python-is-python3`（脚本会按 `python3` → `python` 顺序探测可用解释器）。
@@ -90,9 +95,11 @@ bash "$VPS_SH" connect <alias> 'for c in git curl wget gpg python python3 pip3 u
 
 - 安装内容：`git`、`python3`（含 `python-is-python3`、`pip`、`venv`）、`curl`/`wget`/`ca-certificates`、`gnupg`、压缩工具、`jq`、编辑器 `nano`，以及 `htop`/`tmux`/`dnsutils`/`lsof`/`rsync`/`mtr-tiny`/`traceroute`/`tree`/`ncdu` 等诊断工具；`ufw` 也在这里一次装好。**不装 `sudo`**（直接 root），编辑器固定 `nano`。
 - 后续 Caddy 官方源与 Docker 官方脚本需要的 `curl`/`gnupg`/`ca-certificates` 已包含在内；最小化 Debian/Ubuntu 镜像常缺这些包。
+- 适用系统：Debian 13（默认目标；Ubuntu 22.04+ 同理）。`python-is-python3` 从 Debian 11 / Ubuntu 20.04 才提供，更老的 EOL 系统不支持本流程。
 - 安装前确认根分区可用空间 ≥ 300MB（实测最小 Debian 装完并清缓存约 230MB）；空间不足就先问用户，不要硬装。这些是命令行工具，不是后台服务，平时不占内存。
-- 若 `apt-get update` 解析失败，先按 `references/vps-dns-ipv6.md` 检查 `/etc/resolv.conf`；非 root 登录用户需在命令前加 `sudo`（本流程用 root 登录）。
-- `chrony` 不放进基础依赖（会与 `systemd-timesyncd` 冲突），按步骤 8 的条件安装；Docker/Caddy 本体仍按各自专题文档安装。
+- 本流程要求 root 登录（`add` 用 `--user root`）：`lock`/`port` 的远端脚本在非 root 且没有 `sudo` 时会直接报错。预检若发现当前用户不是 root，先切 root 或提前装好 `sudo` 再继续；下面的 apt 命令按 root 直接执行，不加 `sudo`。
+- 若 `apt-get update` 解析失败，先按 `references/vps-dns-ipv6.md` 检查 `/etc/resolv.conf`。
+- `chrony` 不放进第 3 步的安装列表（会与 `systemd-timesyncd` 冲突），按步骤 8 的条件安装；Docker/Caddy 本体仍按各自专题文档安装。
 - 验收：上面命令无 `missing:` 输出（只看到 `tools-check-done`）；`apt-get` 无报错。若预检发现 Docker/自定义 iptables/nftables，仍按 `references/ufw-firewall.md` 确认后再启用 UFW。
 
 ## 4. 关密码登录（lock）
