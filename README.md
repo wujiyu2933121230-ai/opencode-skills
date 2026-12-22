@@ -1,10 +1,13 @@
 # ssh-vps-manage
 
-A generic agent skill for managing VPS instances over SSH: fresh-VPS initialization workflow, per-alias SSH access, per-host keys, port switching with rollback protection, host audits, BBR/network tuning, UFW firewall, DNS/IPv6, time/swap, Caddy, and Docker.
+一个通过 SSH 管理 VPS 的通用 agent skill。装上后可以让 AI 帮你做：
 
-## Install
+- 新机初始化：接入、专属密钥、关密码登录、改随机端口、防火墙、DNS、时区、Swap、BBR
+- 日常运维：巡检、UFW 规则、DNS/IPv6、Caddy 建站/反代、Docker、系统更新、磁盘清理
 
-Copy or symlink `skills/ssh-vps-manage` into the skills directory your agent loads, then restart the agent/session so the skill list refreshes (the skill is location-independent; set `SKILL_DIR` to its directory before running commands).
+## 安装
+
+把 `skills/ssh-vps-manage` 整个目录复制到你的 agent 读取 skill 的地方，然后重启 agent 或新开一个会话。
 
 ```bash
 # Claude Code
@@ -14,32 +17,35 @@ mkdir -p ~/.claude/skills && cp -r skills/ssh-vps-manage ~/.claude/skills/
 mkdir -p ~/.hermes/skills && cp -r skills/ssh-vps-manage ~/.hermes/skills/
 ```
 
-- Windows: run the same commands in Git Bash (paths are `~/.claude/skills/` or `~/.hermes/skills/` inside Git Bash).
-- Verify the install: the skill shows up in the agent's skill list as `ssh-vps-manage`, or check `ls ~/.claude/skills/ssh-vps-manage/SKILL.md`.
-- Symlinking (`ln -sfn "$PWD/skills/ssh-vps-manage" ~/.claude/skills/ssh-vps-manage`) keeps the checkout live; copying is safer if the agent does not follow symlinks.
+- Windows 在 Git Bash 里执行同样的命令。
+- 装好后 agent 的技能列表里会出现 `ssh-vps-manage`；也可以看 `ls ~/.claude/skills/ssh-vps-manage/SKILL.md` 在不在。
+- 想改仓库后立刻生效，可以把 `cp -r` 换成软链接（`ln -sfn "$PWD/skills/ssh-vps-manage" ~/.claude/skills/ssh-vps-manage`）；不确定就用复制，最稳。
 
-## Requirements
+## 需要什么
 
-- Local: `bash`, `ssh`, `ssh-keygen` (OpenSSH), and a working `python3` or `python` (SSH config editing; on Windows use a real Python install, not the app-store stub). `PyYAML` for `scripts/validate-skill.py` (`pip install pyyaml`). `expect` for password-based key deployment (Git Bash does not bundle it; use WSL or append the public key manually). `sshpass` is optional.
-- Remote: Debian/Ubuntu Linux with systemd.
+- 本机：`bash`、`ssh`、`ssh-keygen`（OpenSSH），以及可用的 `python3` 或 `python`（Windows 要装真正的 Python，不能用应用商店的占位版）。
+- 校验工具需要 `PyYAML`：`pip install pyyaml`。
+- 用初始密码下发公钥需要 `expect`（Git Bash 没有，可用 WSL 或手动把公钥加到目标机）；`sshpass` 可选。
+- 远端：Debian / Ubuntu，带 systemd。
 
-## Layout
+## 目录说明
 
-- `skills/ssh-vps-manage/SKILL.md` — entry point, command reference, safety rules, verification
-- `skills/ssh-vps-manage/references/` — topic guides
-- `skills/ssh-vps-manage/scripts/` — helper scripts, validator, and offline/Docker tests
-- `skills/ssh-vps-manage/evals/triggers.json` — routing trigger queries for tuning the description
+- `skills/ssh-vps-manage/SKILL.md` — 入口：命令速查、安全规则、验证方法
+- `skills/ssh-vps-manage/references/` — 各专题文档（初始化、BBR、UFW、DNS、Caddy、Docker 等）
+- `skills/ssh-vps-manage/scripts/` — 脚本、校验工具、离线/Docker 测试
+- `skills/ssh-vps-manage/evals/triggers.json` — 触发词测试问题，用来调整 description
+- `.github/workflows/validate-skill.yml` — 每次推送自动运行的检查
 
-## Verification
+## 怎么验证
 
 ```bash
 SKILL_DIR=/path/to/skills/ssh-vps-manage
 pip install pyyaml
-python3 "$SKILL_DIR/scripts/validate-skill.py"   # frontmatter, char limits, links, When to Use
-bash "$SKILL_DIR/scripts/verify-skill.sh"
-bash "$SKILL_DIR/scripts/verify-skill.sh" --docker
+python3 "$SKILL_DIR/scripts/validate-skill.py"   # 检查格式、字符数、引用的文件
+bash "$SKILL_DIR/scripts/verify-skill.sh"        # 离线回归测试
+bash "$SKILL_DIR/scripts/verify-skill.sh" --docker   # Docker 沙盒完整测试
 ```
 
-GitHub Actions runs the validator, `bash -n` syntax check, and offline regression tests on every push and pull request.
+在 GitHub 上每次 push 或提交 PR，都会自动跑格式检查、脚本语法检查和离线回归测试。
 
-No machine-specific hosts, private repositories, product-specific panel bindings, or credentials are included. Defaults are stored under `~/.ssh/vps.config` and `~/.ssh/vps-keys/<alias>`.
+默认配置保存在 `~/.ssh/vps.config`，每台机器的独立密钥在 `~/.ssh/vps-keys/<别名>`。仓库里不包含任何真实主机、私有仓库、面板绑定或密码凭据。
