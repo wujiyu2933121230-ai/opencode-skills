@@ -78,13 +78,16 @@ bash "$VPS_SH" lock <alias>
 验收（全部要真实回读/实测）：
 
 ```bash
-bash "$VPS_SH" connect <alias> 'sshd -T | grep -Ei "^(passwordauthentication|kbdinteractiveauthentication|challengeresponseauthentication|pubkeyauthentication|permitrootlogin) "'
+bash "$VPS_SH" connect <alias> 'sshd -T | grep -Ei "^(passwordauthentication|kbdinteractiveauthentication|pubkeyauthentication|permitrootlogin) "'
 # 期望：passwordauthentication no；kbdinteractiveauthentication no；pubkeyauthentication yes；permitrootlogin 保持原值（yes 也可接受，照实记录）
+# 注：ChallengeResponseAuthentication 在较新的 OpenSSH 里已是弃用别名，sshd -T 不再输出，不用等它出现。
 
 # 密码登录被拒实测（用别名让 vps.config 提供端口/user；全新连接、禁用复用；BatchMode 避免等待输入）：
 ssh -F ~/.ssh/vps.config -o ControlMaster=no -o ControlPath=none -o BatchMode=yes \
   -o PubkeyAuthentication=no -o PreferredAuthentications=password <alias> true
-# 期望：Permission denied (publickey)
+# 判读括号里的服务端剩余认证方式：
+#   Permission denied (publickey).          → 锁成功（服务端只提供公钥，OpenSSH 9.2 实测输出带句号）
+#   Permission denied (publickey,password). → 锁没生效（服务端仍提供 password，回查 sshd -T 与 sshd_config.d 优先级）
 ```
 
 ## 4. 换端口（port）
