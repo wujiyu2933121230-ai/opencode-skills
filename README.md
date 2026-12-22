@@ -1,6 +1,6 @@
 # ssh-vps-manage
 
-A generic agent skill for managing VPS instances over SSH: per-alias SSH access, per-host keys, port switching with rollback protection, host audits, BBR/network tuning, UFW firewall, DNS/IPv6, time/swap, Debian/Ubuntu reinstall notes, Caddy, and Docker.
+A generic agent skill for managing VPS instances over SSH: fresh-VPS initialization workflow, per-alias SSH access, per-host keys, port switching with rollback protection, host audits, BBR/network tuning, UFW firewall, DNS/IPv6, time/swap, Caddy, and Docker.
 
 ## Install
 

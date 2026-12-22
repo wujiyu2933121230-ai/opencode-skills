@@ -1,11 +1,11 @@
 ---
 name: ssh-vps-manage
-description: "Manage VPS servers over SSH: register hosts and per-host keys, switch SSH ports, lock password login, run read-only health checks, tune BBR, manage UFW firewall rules, set DNS/IPv6/address preference, configure timezone and swap, set up Caddy reverse proxy/static sites and TLS, manage Docker containers, run apt upgrades and disk cleanup, and reinstall Debian 13. Use when the user asks to SSH into or manage a VPS, add a new server alias, change the SSH port, harden login, check server status or resource usage, enable BBR, open firewall ports with UFW, change DNS or disable IPv6, resize swap, deploy Caddy sites, clean up Docker or disk space, or reinstall a VPS. 触发词：VPS、服务器、SSH、远程登录、跳板机、密钥、改端口、SSH 加固、巡检、BBR、防火墙、UFW、放行端口、DNS、IPv6、Swap、Caddy、反向代理、证书、Docker、清理磁盘、系统更新、重装 Debian 13。"
+description: "Manage VPS servers over SSH: initialize a fresh VPS end to end (register host and per-host key, lock password login, switch SSH port, UFW firewall, DNS/IPv6, timezone, swap, optional BBR), then run read-only health checks, tune BBR, manage UFW rules, set DNS/IPv6/address preference, configure timezone and swap, set up Caddy reverse proxy/static sites and TLS, manage Docker containers, and run apt upgrades and disk cleanup. Use when the user asks to initialize a new VPS, SSH into or manage a VPS, add a new server alias, change the SSH port, harden login, check server status or resource usage, enable BBR, open firewall ports with UFW, change DNS or disable IPv6, resize swap, deploy Caddy sites, or clean up Docker or disk space. 触发词：VPS、新机初始化、初始化、服务器、SSH、远程登录、跳板机、密钥、改端口、SSH 加固、巡检、BBR、防火墙、UFW、放行端口、DNS、IPv6、Swap、Caddy、反向代理、证书、Docker、清理磁盘、系统更新。"
 license: MIT
 compatibility: "Requires bash, ssh, ssh-keygen (OpenSSH) and a working python3 or python locally (used for SSH config editing; Windows app-store stub does not count); expect for password-based key deployment (not bundled with Git Bash — use WSL or append the public key manually). Remote hosts: Debian/Ubuntu Linux with systemd. Works on Linux, macOS, and Windows via Git Bash or WSL. Optional on remote: python3, ufw, Caddy, Docker."
 metadata:
   author: ssh-vps-manage contributors
-  version: "1.0.0"
+  version: "1.1.0"
   hermes:
     tags: [ssh, vps, devops, server, security, bbr, ufw, dns, caddy, docker]
 ---
@@ -25,11 +25,11 @@ metadata:
 | 场景 | 参考文档 | 配套脚本 |
 | --- | --- | --- |
 | SSH 接入、密钥、端口、lock、同步/巡检、深度排障 | 本文件 + 下方专题参考 | `scripts/ssh-vps.sh` |
+| **全新 VPS 初始化全流程**（接入→lock→port→UFW→DNS→时间→Swap→BBR→验收） | `references/vps-initialization.md` | 各步骤配套脚本/参考 |
 | BBR 调优（status / apply / check / revert） | `references/bbr-tuning.md` | `scripts/bbr-tune.sh` |
 | UFW 防火墙规则 | `references/ufw-firewall.md` | — |
 | 混合 DNS、IPv6 开关、IPv4/IPv6 优先 | `references/vps-dns-ipv6.md` | — |
 | 时间同步、Swap、swappiness | `references/vps-time-swap.md` | — |
-| Debian 13 清盘重装 | `references/vps-reinstall.md` | — |
 | Caddy 建站 / 反代 / 证书 | `references/caddy-management.md` | — |
 | Docker 管理、排查与装前预检 | `references/docker-management.md` | `scripts/image-facts.py` |
 
@@ -83,7 +83,7 @@ bash "$VPS_SH" rm <alias>                                            # 仅从本
 
 1. 不需要先 `init-key`：`add` 对全新别名会自动生成 `~/.ssh/vps-keys/<alias>` 独立密钥并写入 `vps.config`。
 2. 通过 `VPS_SSH_PASSWORD` 或 `--password-stdin` 执行 `add <alias> <ip> --port <port>`（自动用新密钥下发公钥并做无复用探针验证）。
-3. 确认 `status <alias>` 返回 `online` 后，按需执行 `lock <alias>` 和 `port <alias>`。
+3. 确认 `status <alias>` 返回 `online` 后，按需执行 `lock <alias>` 和 `port <alias>`；从接入到加固、端口、UFW、DNS、时间、Swap、BBR 的完整固定顺序与验收见 `references/vps-initialization.md`。
 
 - **别名约束**：仅允许 ASCII 字母、数字、`.`、`_`、`-`；非 ASCII 主机名映射为等价 ASCII 别名。
 
