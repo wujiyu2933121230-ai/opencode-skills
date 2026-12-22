@@ -120,6 +120,7 @@ bash "$VPS_SH" rm <alias>                                            # 仅从本
 
 ## 专题参考（`references/`）
 
+- 全新 VPS 初始化全流程（add → 只读预检 → lock → port → UFW → DNS → 时间 → Swap → BBR → 总验收） → `references/vps-initialization.md`
 - 批量无交互 `apt-get upgrade`、自动安全更新、磁盘清理与 `.sql` 备份归档 → `references/maintenance.md`
 - 跳板机 / ProxyJump / `ProxyCommand` 与“跳板配了但连不上”的三层排查 → `references/jump-host.md`
 - 客户端私钥体检与修复（权限、尾部换行/CRLF/编码、指纹反查、滞留连接清理） → `references/client-key-repair.md`；脚本 `scripts/keyfile-doctor.sh`
