@@ -15,8 +15,8 @@ err() { printf '[x] %s\n' "$*" >&2; }
 need_root() { [ "$(id -u)" = 0 ] || { err "需要 root 运行"; exit 1; }; }
 
 clean_route() {
-    # 去掉已有的 initcwnd/initrwnd（以及 v6 RA 的 expires），其余属性原样保留
-    printf '%s' "$1" | sed -E 's/ initcwnd [0-9]+//g; s/ initrwnd [0-9]+//g; s/ expires [0-9]+sec//g; s/[[:space:]]+/ /g; s/^ //; s/ $//'
+    # 去掉已有的 initcwnd/initrwnd（以及 v6 RA 的 expires / nhid），其余属性原样保留
+    printf '%s' "$1" | sed -E 's/ initcwnd [0-9]+//g; s/ initrwnd [0-9]+//g; s/ expires [0-9]+sec//g; s/ nhid [0-9]+//g; s/[[:space:]]+/ /g; s/^ //; s/ $//'
 }
 
 route_get() { # $1 = -4|-6
