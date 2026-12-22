@@ -5,7 +5,7 @@ license: MIT
 compatibility: "Requires bash, ssh, ssh-keygen (OpenSSH) and a working python3 or python locally (used for SSH config editing; Windows app-store stub does not count); expect for password-based key deployment (not bundled with Git Bash — use WSL or append the public key manually). Remote hosts: Debian/Ubuntu Linux with systemd. Works on Linux, macOS, and Windows via Git Bash or WSL. Optional on remote: python3, ufw, Caddy, Docker."
 metadata:
   author: ssh-vps-manage contributors
-  version: "1.1.1"
+  version: "1.1.2"
   hermes:
     tags: [ssh, vps, devops, server, security, bbr, ufw, dns, caddy, docker]
 ---
@@ -25,7 +25,7 @@ metadata:
 | 场景 | 参考文档 | 配套脚本 |
 | --- | --- | --- |
 | SSH 接入、密钥、端口、lock、同步/巡检、深度排障 | 本文件 + 下方专题参考 | `scripts/ssh-vps.sh` |
-| **全新 VPS 初始化全流程**（接入→lock→port→UFW→DNS→时间→Swap→BBR→验收） | `references/vps-initialization.md` | 各步骤配套脚本/参考 |
+| **全新 VPS 初始化全流程**（本地/远端依赖→接入→预检→lock→port→UFW→DNS→时间→Swap→BBR→验收） | `references/vps-initialization.md` | 各步骤配套脚本/参考 |
 | BBR 调优（status / apply / check / revert） | `references/bbr-tuning.md` | `scripts/bbr-tune.sh` |
 | UFW 防火墙规则 | `references/ufw-firewall.md` | — |
 | 混合 DNS、IPv6 开关、IPv4/IPv6 优先 | `references/vps-dns-ipv6.md` | — |
@@ -83,7 +83,7 @@ bash "$VPS_SH" rm <alias>                                            # 仅从本
 
 1. 不需要先 `init-key`：`add` 对全新别名会自动生成 `~/.ssh/vps-keys/<alias>` 独立密钥并写入 `vps.config`。
 2. 通过 `VPS_SSH_PASSWORD` 或 `--password-stdin` 执行 `add <alias> <ip> --port <port>`（自动用新密钥下发公钥并做无复用探针验证）。
-3. 确认 `status <alias>` 返回 `online` 后，按需执行 `lock <alias>` 和 `port <alias>`；从接入到加固、端口、UFW、DNS、时间、Swap、BBR 的完整固定顺序与验收见 `references/vps-initialization.md`。
+3. 确认 `status <alias>` 返回 `online` 后，按需执行 `lock <alias>` 和 `port <alias>`；从本地/远端依赖安装、接入到加固、端口、UFW、DNS、时间、Swap、BBR 的完整固定顺序与验收见 `references/vps-initialization.md`。
 
 - **别名约束**：仅允许 ASCII 字母、数字、`.`、`_`、`-`；非 ASCII 主机名映射为等价 ASCII 别名。
 
@@ -120,7 +120,7 @@ bash "$VPS_SH" rm <alias>                                            # 仅从本
 
 ## 专题参考（`references/`）
 
-- 全新 VPS 初始化全流程（add → 只读预检 → lock → port → UFW → DNS → 时间 → Swap → BBR → 总验收） → `references/vps-initialization.md`
+- 全新 VPS 初始化全流程（本地依赖 → add → 只读预检 → 远端依赖 → lock → port → UFW → DNS → 时间 → Swap → BBR → 总验收） → `references/vps-initialization.md`
 - 批量无交互 `apt-get upgrade`、自动安全更新、磁盘清理与 `.sql` 备份归档 → `references/maintenance.md`
 - 跳板机 / ProxyJump / `ProxyCommand` 与“跳板配了但连不上”的三层排查 → `references/jump-host.md`
 - 客户端私钥体检与修复（权限、尾部换行/CRLF/编码、指纹反查、滞留连接清理） → `references/client-key-repair.md`；脚本 `scripts/keyfile-doctor.sh`
@@ -149,5 +149,6 @@ bash "$VPS_SH" rm <alias>                                            # 仅从本
 - `ssh`、`ssh-keygen`（OpenSSH）
 - `python3`（或 `python`）：读写 `vps.config` 的配置引擎；启动时会实跑 `-c 'print(1)'` 探测，Windows 应用商店占位 stub 会被跳过。无可用 Python 时仅随机端口退回纯 bash `$RANDOM`，其余配置命令报错退出
 - `expect`：`sync-key --password-stdin` / `add --password-stdin` 密码下发公钥的唯一依赖（Git Bash 默认没有 expect，Windows 上需 WSL 或手工把 `~/.ssh/vps-keys/<alias>.pub` 追加到目标机）；`sshpass` 可选，仅 `sshpass -e` 手工兜底路径会用到
-- 远端：`systemd-run`（看门狗）、`sshd`；防火墙用 `ufw`
-- 安装示例：Debian/Ubuntu `apt install -y expect`（sshpass 可选）；macOS `brew install expect`
+- 本地可选：`curl`（端口测速/延迟专题使用）
+- 远端：`systemd-run`（看门狗）、`sshd`；防火墙用 `ufw`；时间同步需 `systemd-timesyncd` 或 `chrony`；Caddy/Docker 安装需要 `ca-certificates`、`curl`、`gnupg`（初始化流程步骤 3 统一安装）
+- 安装示例：Debian/Ubuntu `apt install -y python3 expect`（sshpass 可选，无需 `python-is-python3`）；macOS `brew install expect`

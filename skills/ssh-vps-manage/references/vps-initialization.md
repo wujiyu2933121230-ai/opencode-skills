@@ -22,21 +22,36 @@
 
 | 步骤 | 动作 | 验收 | 参考 |
 | --- | --- | --- | --- |
+| 0 | 本地依赖检查（运行 skill 的电脑） | `ssh`/`ssh-keygen`/`python3`/`expect` 可用；缺 `expect` 时走手工公钥路径 | 本文件 + SKILL.md 运行依赖 |
 | 1 | 登记别名、生成并下发该机专属密钥 | `status <alias>` 为 online，且用 `~/.ssh/vps-keys/<alias>` | 本文件 + SKILL.md 接入流程 |
 | 2 | 只读预检（不改任何东西） | 已记录系统/端口/内存/防火墙/IPv6 现状 | 本文件 |
-| 3 | 关密码登录（`lock`） | `sshd -T` 生效为 `passwordauthentication no`、`kbdinteractiveauthentication no`，新连接密码被拒 | SKILL.md `lock` 契约 |
-| 4 | 换随机高端口（`port`） | 新端口全新连接可登、旧端口关闭、`vps.config` 端口已更新 | SKILL.md `port` 契约 |
-| 5 | UFW 放行 SSH 并开启 | `ufw status verbose` 含 SSH 端口，全新连接仍可登 | `references/ufw-firewall.md` |
-| 6 | DNS（+ 可选 IPv6 / 地址优先） | `getent hosts deb.debian.org` 能解析，`/etc/resolv.conf` 符合策略 | `references/vps-dns-ipv6.md` |
-| 7 | 时区北京时间 + NTP 同步 | `timedatectl`：Asia/Shanghai、synchronized yes、NTP active | `references/vps-time-swap.md` |
-| 8 | Swap（默认建，可跳过） | `swapon --show` 有 `/swapfile`、`free -m` 可见、fstab 只有一条 | `references/vps-time-swap.md` |
-| 9 | BBR（可选，推荐） | `bbr-tune.sh check` 返回 0、`ss -ti` 新连接出现 bbr | `references/bbr-tuning.md` |
-| 10 | 收尾验收与回报 | 下方清单逐项真实回读 | — |
+| 3 | 安装远端基础依赖 | `curl`/`gpg`/`ufw` 可用，`apt-get` 无报错 | 本文件 |
+| 4 | 关密码登录（`lock`） | `sshd -T` 生效为 `passwordauthentication no`、`kbdinteractiveauthentication no`，新连接密码被拒 | SKILL.md `lock` 契约 |
+| 5 | 换随机高端口（`port`） | 新端口全新连接可登、旧端口关闭、`vps.config` 端口已更新 | SKILL.md `port` 契约 |
+| 6 | UFW 放行 SSH 并开启 | `ufw status verbose` 含 SSH 端口，全新连接仍可登 | `references/ufw-firewall.md` |
+| 7 | DNS（+ 可选 IPv6 / 地址优先） | `getent hosts deb.debian.org` 能解析，`/etc/resolv.conf` 符合策略 | `references/vps-dns-ipv6.md` |
+| 8 | 时区北京时间 + NTP 同步 | `timedatectl`：Asia/Shanghai、synchronized yes、NTP active | `references/vps-time-swap.md` |
+| 9 | Swap（默认建，可跳过） | `swapon --show` 有 `/swapfile`、`free -m` 可见、fstab 只有一条 | `references/vps-time-swap.md` |
+| 10 | BBR（可选，推荐） | `bbr-tune.sh check` 返回 0、`ss -ti` 新连接出现 bbr | `references/bbr-tuning.md` |
+| 11 | 收尾验收与回报 | 下方清单逐项真实回读 | — |
 
 ```bash
 export SKILL_DIR="/path/to/ssh-vps-manage"   # 改成实际安装目录
 export VPS_SH="$SKILL_DIR/scripts/ssh-vps.sh"
 ```
+
+## 0. 本地依赖（在运行 skill 的电脑上）
+
+```bash
+for c in bash ssh ssh-keygen python3 expect; do
+  command -v "$c" >/dev/null 2>&1 || echo "missing: $c"
+done
+```
+
+- `python3`（或 `python`）：`ssh-vps.sh` 读写 `vps.config` 必需；缺失时 `add`/`lock`/`port` 等配置命令会直接报错（仅随机端口有纯 bash 兜底）。Debian/Ubuntu 装 `python3` 即可，不需要 `python-is-python3`（脚本会按 `python3` → `python` 顺序探测可用解释器）。
+- `expect`：`add --password-stdin` / `sync-key --password-stdin` 用初始密码下发公钥必需；缺失时改用「已有密钥直接接入」或先 `add` 生成密钥、再手工把 `~/.ssh/vps-keys/<alias>.pub` 追加到远端 `authorized_keys`。
+- 安装示例：Debian/Ubuntu 本地 `sudo apt-get update && sudo apt-get install -y openssh-client python3 expect`；macOS `brew install expect`（`ssh`/`python3` 系统自带）；Windows 建议 WSL，或在 Git Bash 用真实 Python 并手工追加公钥（Git Bash 默认无 `expect`）。
+- `sshpass` 可选，仅 `sshpass -e` 手工兜底路径会用到；端口测速/延迟专题需要本地 `curl`。
 
 ## 1. 接入：别名 + 该机专属密钥（add）
 
@@ -66,7 +81,19 @@ bash "$VPS_SH" connect <alias> 'ufw status verbose 2>&1 || true; command -v ufw 
 - 已有自定义 iptables/nftables 规则或开着 Docker 的机器不要直接开 UFW，先按 `references/ufw-firewall.md` 向用户说明。
 - 记下当前 SSH 端口与 `sshd -T` 实际值（含 `permitrootlogin` 现值），后续每一步都以实读为准，不靠猜。
 
-## 3. 关密码登录（lock）
+## 3. 安装远端基础依赖（只读预检之后）
+
+```bash
+bash "$VPS_SH" connect <alias> 'export DEBIAN_FRONTEND=noninteractive; apt-get update -qq && apt-get install -y -qq ca-certificates curl gnupg ufw'
+bash "$VPS_SH" connect <alias> 'for c in curl gpg ufw; do command -v "$c" >/dev/null || echo "missing: $c"; done; curl --version | head -1; ufw --version | head -1'
+```
+
+- 安装 `ca-certificates curl gnupg ufw`：后续 Caddy 官方源与 Docker 官方脚本需要 `curl`/`gnupg`/`ca-certificates`，UFW 步骤需要 `ufw`；最小化 Debian/Ubuntu 镜像常缺这些包。
+- 若 `apt-get update` 解析失败，先按 `references/vps-dns-ipv6.md` 检查 `/etc/resolv.conf`；非 root 登录用户需在命令前加 `sudo`。
+- `chrony` 不放进基础依赖（会与 `systemd-timesyncd` 冲突），按步骤 8 的条件安装；Docker/Caddy 本体仍按各自专题文档安装。
+- 验收：上面命令无 `missing:` 输出；`apt-get` 无报错。若预检发现 Docker/自定义 iptables/nftables，仍按 `references/ufw-firewall.md` 确认后再启用 UFW。
+
+## 4. 关密码登录（lock）
 
 ```bash
 bash "$VPS_SH" lock <alias>
@@ -90,7 +117,7 @@ ssh -F ~/.ssh/vps.config -o ControlMaster=no -o ControlPath=none -o BatchMode=ye
 #   Permission denied (publickey,password). → 锁没生效（服务端仍提供 password，回查 sshd -T 与 sshd_config.d 优先级）
 ```
 
-## 4. 换端口（port）
+## 5. 换端口（port）
 
 ```bash
 bash "$VPS_SH" port <alias>        # 省略端口 → 随机 20000–29999
@@ -111,40 +138,39 @@ bash "$VPS_SH" connect <alias> 'ss -ltnp | grep sshd; sshd -T | grep -Ei "^port 
 
 - 旧端口是否关闭只看远端 `ss -ltnp | grep sshd`（`ss -ltn | grep sshd` 永远为空，不要据此判断）。
 
-## 5. 防火墙（UFW）
+## 6. 防火墙（UFW）
 
 ```bash
-# 最小化系统可能没装 ufw，先装上
-bash "$VPS_SH" connect <alias> 'command -v ufw >/dev/null || (apt-get update -qq && apt-get install -y ufw)'
 bash "$VPS_SH" connect <alias> 'ufw allow <当前SSH端口>/tcp && ufw --force enable && ufw status verbose'
 ```
 
+- `ufw` 已在步骤 3 安装；若跳过该步，先 `command -v ufw >/dev/null || (apt-get update -qq && apt-get install -y ufw)`。
 - `<当前SSH端口>` 是上一步换好的新端口（没换端口就是 `sshd -T` 里的 port）。
 - 严格先放行 SSH 端口再 `enable`；只有确定要建站才加 `ufw allow 80,443/tcp`，不预开无关端口。
 - 已有 Docker 或手写 iptables/nftables 的机器别直接开，先回报。
 - 验收：`ufw status verbose` 里 SSH 端口是 ALLOW；另起全新连接 `ssh -F ~/.ssh/vps.config -o ControlMaster=no -o ControlPath=none <alias> true` 成功。
 
-## 6. DNS / IPv6 / 地址优先
+## 7. DNS / IPv6 / 地址优先
 
 - 按 `references/vps-dns-ipv6.md` 写 `/etc/resolv.conf`：固定的主 Cloudflare `1.1.1.1`、备 Google `8.8.8.8`；仅当 `ip -6 route show default` 有输出时才追加 v6 上游。写前留备份，写后 `getent hosts deb.debian.org` 必须成功，否则立即恢复。
 - IPv6 默认不动；用户明确要求关闭且当前 SSH/业务不依赖 v6 时，才按参考文档关闭。地址优先（`/etc/gai.conf`）只在用户明确要求时改。
 
-## 7. 时区与时间
+## 8. 时区与时间
 
 ```bash
 bash "$VPS_SH" connect <alias> 'timedatectl set-timezone Asia/Shanghai && timedatectl set-ntp true'
 ```
 
-- 没有 chrony/systemd-timesyncd 的机器按 `references/vps-time-swap.md` 安装 chrony 并同步。
+- 没有 chrony/systemd-timesyncd 的机器按 `references/vps-time-swap.md` 安装 chrony 并同步（chrony 故意未放进步骤 3，避免与 systemd-timesyncd 冲突）。
 - 验收：`timedatectl` 显示 `Time zone: Asia/Shanghai (CST, +0800)`、`System clock synchronized: yes`、`NTP service: active`。
 
-## 8. Swap（默认建；用户拒绝或磁盘不足则跳过）
+## 9. Swap（默认建；用户拒绝或磁盘不足则跳过）
 
 - 大小按预检内存：≤1G → 1G；1–2G → 2G；>2G → 4G；磁盘可用空间不足「大小 + 256MB」就不建。
 - 按 `references/vps-time-swap.md` 创建 `/swapfile`（权限 600）、fstab 只留一条；swappiness 设 10–30（常用 10）。
 - 验收：`swapon --show` 出现 `/swapfile` 且大小正确、`free -m` 的 Swap 非 0、`grep -c '^/swapfile ' /etc/fstab` 为 1。
 
-## 9. BBR（可选，海外机推荐）
+## 10. BBR（可选，海外机推荐）
 
 ```bash
 bash "$VPS_SH" push <alias> "$SKILL_DIR/scripts/bbr-tune.sh" /usr/local/sbin/bbr-tune.sh \
@@ -158,7 +184,7 @@ bash "$VPS_SH" connect <alias> 'bash /usr/local/sbin/bbr-tune.sh check'
 - `default_qdisc = fq` 只对之后新建网卡生效，当前网卡重启后才是 fq；不要手工 `tc qdisc replace`（会顶掉限速规则）。
 - 验收：`check` 返回 0；`ss -ti | grep -m3 bbr` 在新建连接里出现 bbr。
 
-## 10. 收尾验收与回报（逐项真实回读，不许只凭命令退出码）
+## 11. 收尾验收与回报（逐项真实回读，不许只凭命令退出码）
 
 ```bash
 bash "$VPS_SH" status <alias>                    # 期望 online（无复用探针）
@@ -169,6 +195,7 @@ bash "$VPS_SH" connect <alias> 'ufw status verbose; cat /etc/resolv.conf; timeda
 回报必须写清：
 
 - 系统版本与内核；别名、IP、端口、登录方式（仅密钥）
+- 基础依赖安装结果（本地依赖是否齐全；远端 `curl`/`gpg`/`ufw` 是否可用）
 - `sshd -T` 实际生效值（含 `permitrootlogin` 原值照实写）；密码登录被拒的实测结果
 - UFW 是否开启、放行了哪些端口
 - DNS 写入内容与解析验证；IPv6 开关/地址优先状态（没改也写明没动）
