@@ -70,3 +70,15 @@ tc qdisc add dev eth0 parent 1:10 handle 100: fq maxrate Xmbit
 - **判读：多 POP 多流不超单流 ⇒ 瓶颈在本机端口，不是地理距离。** 这时单流值就是这个口的量级。
 - **别对 `speed.cloudflare.com` 做并发冲刺**：连续几轮后它返回 403、body 只有一个 `0`，`-w '%{speed_download}'` 读到 0，整批读数全变零，看着像全机群同时掉速。读数为 0 时先打 `-w '%{http_code}'` 和 `-D` 看状态码再换源。
 - 这类测速域名可能只回 AAAA；批量脚本里显式 `-4`（v6-only 机器 `-6`）。
+
+## 8. 什么时候才该用（只建议优化线路）+ 配套脚本
+
+- **只建议优化线路用**：CN2 GIA/GT、9929、CMIN2 这类以中国大陆为受众、晚高峰容易排队/丢包的线路。国际线路、大带宽、普通落地机不需要，不要默认给所有机器加上限 — **本 skill 的默认初始化不做限速**，由主人按机器单独决定。
+- 配套 `scripts/net-limit.sh`（`status` / `apply --rate N` / `remove`，自带 `net-limit.service` 开机重放与 `/var/lib/net-limit/state`）：
+  ```bash
+  bash net-limit.sh apply --rate 285     # 标称 × 95%，自动按 10ms 令牌量算 burst
+  bash net-limit.sh status
+  bash net-limit.sh remove               # 恢复 root fq、删 state、disable 单元
+  ```
+- 限速后 root 变成 `htb 1:` + 子类 `fq maxrate`（保留 BBR pacing）；`apply` 前先看 `status` 的 root qdisc 所有权，与面板 per-user 限速二选一。
+- 影响面：限速同时会把排队点挪到本机，晚高峰更稳、丢包/重传更少；但长期满速下载会被卡在设定值。先在单台试，观察 `tc -s qdisc` 的 dropped/backlog 与 `nstat TcpRetransSegs` 再决定是否铺开。

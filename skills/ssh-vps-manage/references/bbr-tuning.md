@@ -97,6 +97,11 @@ tc qdisc show dev $(ip route show default | awk '{for(i=1;i<=NF;i++)if($i=="dev"
 - apply 顺序必须是先写配置、再注释 `/etc/sysctl.conf` 同名键；写配置失败也要 `restore_snapshot` 并删 `snapshot.ok`，否则 `/etc/sysctl.conf` 会停在被注释状态。
 - 改完先 `bash -n` + `shellcheck -x` 再跑容器测试。
 
+## 配套：initcwnd 32（独立脚本）
+
+- `bbr-tune.sh` 只管 sysctl，不动路由。初始化默认还会装 `scripts/initcwnd-tune.sh`（`apply` / `check` / `revert`）：把 v4/v6 默认路由设为 `initcwnd 32 initrwnd 32` 并装 `initcwnd-tune.service` 开机重放；只对新建连接起步有效，见 `references/vps-initialization.md` 10b。
+- 两者互不依赖，可单独启停；initcwnd 不影响 qdisc/htb。
+
 ## 失败与回滚
 
 - `apply` 返回非 0：脚本已经尝试回滚；再跑 `status` 确认，不要连续重试 apply。

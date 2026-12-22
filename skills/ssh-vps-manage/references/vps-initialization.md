@@ -33,6 +33,7 @@
 | 8 | 时区北京时间 + NTP 同步 | `timedatectl`：Asia/Shanghai、synchronized yes、NTP active | `references/vps-time-swap.md` |
 | 9 | Swap（默认建，可跳过） | `swapon --show` 有 `/swapfile`、`free -m` 可见、fstab 只有一条 | `references/vps-time-swap.md` |
 | 10 | BBR（可选，推荐） | `bbr-tune.sh check` 返回 0、`ss -ti` 新连接出现 bbr | `references/bbr-tuning.md` |
+| 10b | initcwnd 32（默认开启，与 BBR 配套） | `initcwnd-tune.sh check` 返回 0、v4/v6 默认路由均带 `initcwnd 32 initrwnd 32`、单元 enabled | 本文件 10b |
 | 11 | 收尾验收与回报 | 下方清单逐项真实回读 | — |
 
 ```bash
@@ -193,6 +194,20 @@ bash "$VPS_SH" connect <alias> 'bash /usr/local/sbin/bbr-tune.sh check'
 - `default_qdisc = fq` 只对之后新建网卡生效，当前网卡重启后才是 fq；不要手工 `tc qdisc replace`（会顶掉限速规则）。
 - 验收：`check` 返回 0；`ss -ti | grep -m3 bbr` 在新建连接里出现 bbr。
 
+## 10b. initcwnd 32（默认开启）
+
+```bash
+bash "$VPS_SH" push <alias> "$SKILL_DIR/scripts/initcwnd-tune.sh" /usr/local/sbin/initcwnd-tune.sh \
+  --check 'test -f /usr/local/sbin/initcwnd-tune.sh'
+bash "$VPS_SH" connect <alias> 'bash /usr/local/sbin/initcwnd-tune.sh apply'
+bash "$VPS_SH" connect <alias> 'bash /usr/local/sbin/initcwnd-tune.sh check'
+```
+
+- 给 IPv4 / IPv6 默认路由设 `initcwnd 32 initrwnd 32`（默认 10 包 → 32 包，约 48KB），只加速新建连接的起步（高 RTT 线路每连接省约 1 个 RTT），不影响吞吐/重传；由 `initcwnd-tune.service`（oneshot）开机重放。
+- 不改 qdisc/sysctl，不与 htb 限速冲突；`initcwnd-tune.sh revert` 可撤。
+- 老机补齐同样适用（先只读 `status`；已有 32 的跳过）。
+- 验收：`check` 返回 0；`ip -4 route show default` 与 `ip -6 route show default`（有 v6 时）都带 `initcwnd 32 initrwnd 32`；`systemctl is-enabled initcwnd-tune.service` 为 enabled。
+
 ## 11. 收尾验收与回报（逐项真实回读，不许只凭命令退出码）
 
 ```bash
@@ -209,7 +224,7 @@ bash "$VPS_SH" connect <alias> 'ufw status verbose; cat /etc/resolv.conf; timeda
 - UFW 是否开启、放行了哪些端口
 - DNS 写入内容与解析验证；IPv6 开关/地址优先状态（没改也写明没动）
 - 时区与同步状态、Swap 大小与 swappiness
-- BBR 是否开启及 `check` 结果
+- BBR 是否开启及 `check` 结果；initcwnd 32 是否生效及开机单元状态
 - 未做/待用户确认项（云安全组、80/443、后续业务部署等）
 
 

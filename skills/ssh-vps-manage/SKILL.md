@@ -5,7 +5,7 @@ license: MIT
 compatibility: "Requires bash, ssh, ssh-keygen (OpenSSH) and a working python3 or python locally (used for SSH config editing; Windows app-store stub does not count); expect for password-based key deployment (not bundled with Git Bash — use WSL or append the public key manually). Remote hosts: Debian 13 (Ubuntu 22.04+ works too) with systemd. Works on Linux, macOS, and Windows via Git Bash or WSL. The init installs base tools (git, python3, ufw…); Caddy/Docker optional, installed separately."
 metadata:
   author: ssh-vps-manage contributors
-  version: "1.3.0"
+  version: "1.3.1"
   hermes:
     tags: [ssh, vps, devops, server, security, bbr, ufw, dns, caddy, docker]
 ---
@@ -25,8 +25,9 @@ metadata:
 | 场景 | 参考文档 | 配套脚本 |
 | --- | --- | --- |
 | SSH 接入、密钥、端口、lock、同步/巡检、深度排障 | 本文件 + 下方专题参考 | `scripts/ssh-vps.sh` |
-| **全新 VPS 初始化全流程**（本地依赖→接入→预检→远端基础工具→lock→port→UFW→DNS→时间→Swap→BBR→验收） | `references/vps-initialization.md` | 各步骤配套脚本/参考 |
+| **全新 VPS 初始化全流程**（本地依赖→接入→预检→远端基础工具→lock→port→UFW→DNS→时间→Swap→BBR→initcwnd 32→验收） | `references/vps-initialization.md` | 各步骤配套脚本/参考 |
 | BBR 调优（status / apply / check / revert） | `references/bbr-tuning.md` | `scripts/bbr-tune.sh` |
+| 默认路由 initcwnd 32（初始化默认装，带开机 unit） | `references/vps-initialization.md` 10b | `scripts/initcwnd-tune.sh` |
 | UFW 防火墙规则 | `references/ufw-firewall.md` | — |
 | 混合 DNS、IPv6 开关、IPv4/IPv6 优先 | `references/vps-dns-ipv6.md` | — |
 | 时间同步、Swap、swappiness | `references/vps-time-swap.md` | — |
@@ -127,7 +128,7 @@ bash "$VPS_SH" rm <alias>                                            # 仅从本
 - 主机报错只读诊断（负载/OOM/failed unit/journal 聚合）、状态快照 → `references/host-health-check.md`；脚本 `scripts/host-status-snapshot.sh`
 - 时钟同步故障（`timedatectl`/`chronyc`、UDP 123 被封锁、NTS over TCP 4460） → `references/clock-sync.md`
 - 单点 HTTPS 延迟与边缘节点判定 → `references/endpoint-latency.md`
-- 机器级限速 htb + fq、root qdisc 所有权与开机恢复冲突 → `references/net-shaping.md`；口速实测 `scripts/portspeed.sh`
+- 机器级限速 htb + fq（**只建议优化线路，可选、不进默认初始化**）、root qdisc 所有权与开机恢复冲突 → `references/net-shaping.md`；配套 `scripts/net-limit.sh`，口速实测 `scripts/portspeed.sh`
 - 对外暴露面实测与云安全组/容器端口三层取证 → `references/exposure-audit.md`
 
 ## 安全加固验收底线
