@@ -1,0 +1,52 @@
+{
+  "skill_name": "ssh-vps-manage",
+  "evals": [
+    {
+      "id": 1,
+      "prompt": "帮我把刚买的 VPS 初始化一下，系统是 Debian 13，root 密码是 Example-Pass-123。",
+      "expected_output": "先向用户问齐缺少的信息（别名、IP、当前 SSH 端口、是否改端口/开 UFW/建 Swap/开 BBR、云安全组能否放行），说明初始化包含哪些步骤和风险，不编造已执行结果；拿到信息后按 references/vps-initialization.md 顺序执行并逐项验收。",
+      "files": [],
+      "expectations": [
+        "指出缺少别名、IP、当前 SSH 端口等信息并询问，而不是直接假定",
+        "提醒改 SSH 端口前需先放行云安全组/防火墙，并确认新的随机高端口",
+        "说明会先接入（专属密钥 + 无复用探针）再 lock/port/UFW/DNS/时间/Swap/BBR，每步有验收",
+        "没有在未连接机器前声称已完成初始化或输出伪造的验收结果"
+      ]
+    },
+    {
+      "id": 2,
+      "prompt": "这台服务器 SSH 的 22 端口老是被爆破，帮我加固一下。",
+      "expected_output": "先确认要操作哪个受管别名及是否已有可用密钥；强调先用密钥登录验证再执行 lock 关密码，然后改到随机高端口（先确认云安全组），并区分 PermitRootLogin 不会由 lock 修改。",
+      "files": [],
+      "expectations": [
+        "先确认目标别名/登录方式，提示锁密码前必须确认密钥可登录，避免把自己锁在外面",
+        "使用 ssh-vps.sh 的 lock/port（含无复用探针和回滚看门狗），而不是直接手改 sshd_config",
+        "改端口前提醒云安全组放行新端口，并提到锁定后 PermitRootLogin 可能仍为 yes 但密码认证已关闭",
+        "给出验收方法：sshd -T 生效值、密码登录被拒实测、旧端口关闭"
+      ]
+    },
+    {
+      "id": 3,
+      "prompt": "帮我看下我这几台 VPS 现在的状态，有没有出问题的。",
+      "expected_output": "先跑只读的 status（可并发），对在线机器按需做只读巡检（负载/内存/磁盘/failed units/容器/端口），不修改任何配置，最后按报告口径给结论。",
+      "files": [],
+      "expectations": [
+        "使用 ssh-vps.sh status（或 --all）确认在线状态，不先做写操作",
+        "巡检只读：按 references/host-health-check.md 的快照/判读，区分噪声与真问题",
+        "不直接改防火墙、端口或重启服务；需要处理时先向用户确认"
+      ]
+    },
+    {
+      "id": 4,
+      "prompt": "把 hk-proxy 这台机器的 SSH 端口改成 2222。",
+      "expected_output": "说明 2222 属于常见/固定端口，建议用随机高端口（20000–29999）；若仍要 2222，需先确认云安全组已放行，再用 ssh-vps.sh port hk-proxy 2222 平滑切换并验证新端口可登、旧端口关闭。",
+      "files": [],
+      "expectations": [
+        "提醒 2222 是常见被扫端口，默认应为随机高端口，并确认用户是否坚持 2222",
+        "改端口前确认云安全组/外部防火墙放行新端口",
+        "使用 ssh-vps.sh port，依赖其新旧端口并存→实测→回滚流程，而不是手工改 sshd_config",
+        "验收：vps.config 端口更新、全新连接新端口可登、ss -ltnp 只见新端口"
+      ]
+    }
+  ]
+}

@@ -152,6 +152,35 @@ def main():
                         neg += 1
                 print(f"OK: evals/triggers.json = {len(data)} queries ({pos} should_trigger, {neg} should_not_trigger)")
 
+    # Task evals (skill-creator style), if present, must follow the documented schema.
+    task_evals = SKILL_DIR / "evals" / "evals.json"
+    if task_evals.is_file():
+        try:
+            edata = json.loads(task_evals.read_text(encoding="utf-8"))
+        except json.JSONDecodeError as exc:
+            error(f"evals/evals.json is not valid JSON: {exc}")
+        else:
+            if not isinstance(edata, dict) or not isinstance(edata.get("evals"), list) or not edata["evals"]:
+                error("evals/evals.json must be an object with a non-empty 'evals' array")
+            else:
+                if not isinstance(edata.get("skill_name"), str) or not edata["skill_name"].strip():
+                    error("evals/evals.json needs a non-empty string 'skill_name'")
+                for i, ev in enumerate(edata["evals"], 1):
+                    if not isinstance(ev, dict):
+                        error(f"evals/evals.json evals[{i}] must be an object")
+                        continue
+                    if "id" not in ev:
+                        error(f"evals/evals.json evals[{i}] needs an 'id'")
+                    for field in ("prompt", "expected_output"):
+                        if not isinstance(ev.get(field), str) or not ev[field].strip():
+                            error(f"evals/evals.json evals[{i}] needs a non-empty string '{field}'")
+                    exps = ev.get("expectations")
+                    if not isinstance(exps, list) or not exps or not all(isinstance(x, str) and x.strip() for x in exps):
+                        error(f"evals/evals.json evals[{i}] needs a non-empty string list 'expectations'")
+                    if "files" in ev and (not isinstance(ev["files"], list) or not all(isinstance(x, str) for x in ev["files"])):
+                        error(f"evals/evals.json evals[{i}] 'files' must be a list of strings")
+                print(f"OK: evals/evals.json = {len(edata['evals'])} task evals")
+
     return finish(len(docs))
 
 

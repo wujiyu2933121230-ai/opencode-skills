@@ -9,6 +9,9 @@
   {"query": "这台机器时间不对，帮我设成北京时间并同步", "should_trigger": true},
   {"query": "帮我在这台 VPS 上用 Caddy 配一个反向代理和证书", "should_trigger": true},
   {"query": "容器日志太大了，帮我清理一下服务器磁盘", "should_trigger": true},
+  {"query": "我昨天在 RackNerd 买了个 Debian 13 的机器，IP 是 203.0.113.10，现在只有 root 密码登录，想让你帮我把端口改了、关掉密码登录，再顺手配下防火墙和 Swap", "should_trigger": true},
+  {"query": "刚重装完一台新 VPS，把初始化那一套走一遍吧，云厂商安全组那边我去放行，你告诉我什么时候改端口", "should_trigger": true},
+  {"query": "你之前帮我管的那台 hk-proxy 是不是又连不上了？先帮我排查下是不是被 ban 了，然后看下机器状态", "should_trigger": true},
   {"query": "帮我写一个 SSH 客户端脚本，用 Python paramiko 实现", "should_trigger": false},
   {"query": "给网站配个 Nginx 反向代理", "should_trigger": false},
   {"query": "给 GitHub 仓库配置 Actions 自动部署", "should_trigger": false},
@@ -18,5 +21,8 @@
   {"query": "我 Windows 电脑怎么安装 WSL2", "should_trigger": false},
   {"query": "帮我看看这段 Python 代码为什么报错", "should_trigger": false},
   {"query": "本机 ~/.ssh/config 连不上 GitHub，帮我看看", "should_trigger": false},
-  {"query": "给 MySQL 数据库做定时备份", "should_trigger": false}
+  {"query": "给 MySQL 数据库做定时备份", "should_trigger": false},
+  {"query": "帮我写一个 Ansible playbook，批量给公司 20 台内网服务器做 SSH 密钥轮换", "should_trigger": false},
+  {"query": "我本地 WSL 的 Ubuntu 22.04 磁盘快满了，帮我看看根目录大文件在哪", "should_trigger": false},
+  {"query": "帮我写一篇关于 SSH 端口安全加固的博客文章，面向新手", "should_trigger": false}
 ]

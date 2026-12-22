@@ -5,7 +5,7 @@ license: MIT
 compatibility: "Requires bash, ssh, ssh-keygen (OpenSSH) and a working python3 or python locally (used for SSH config editing; Windows app-store stub does not count); expect for password-based key deployment (not bundled with Git Bash — use WSL or append the public key manually). Remote hosts: Debian 13 (Ubuntu 22.04+ works too) with systemd. Works on Linux, macOS, and Windows via Git Bash or WSL. The init installs base tools (git, python3, ufw…); Caddy/Docker optional, installed separately."
 metadata:
   author: ssh-vps-manage contributors
-  version: "1.2.1"
+  version: "1.3.0"
   hermes:
     tags: [ssh, vps, devops, server, security, bbr, ufw, dns, caddy, docker]
 ---
