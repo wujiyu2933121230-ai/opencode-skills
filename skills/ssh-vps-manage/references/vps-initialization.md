@@ -212,6 +212,14 @@ bash "$VPS_SH" connect <alias> 'ufw status verbose; cat /etc/resolv.conf; timeda
 - BBR 是否开启及 `check` 结果
 - 未做/待用户确认项（云安全组、80/443、后续业务部署等）
 
+
+## 老机补齐注意事项（实测）
+
+- 先只读预检，已生效的步骤直接跳过：SSH 端口/密钥、防火墙、时区、swap 通常已达标，不要为了「按流程」重做（老机可能还跑着 iptables + fail2ban，硬开 UFW 有断网风险）。
+- `/etc/nsswitch.conf` 的 hosts 行含 `resolve` 且 systemd-resolved 在跑时，只按 DNS 一节写 `/etc/resolv.conf` 不会改变解析路径（glibc 走 nss-resolve）；要同步把 `/etc/systemd/resolved.conf` 的 `DNS=` 改成同一组上游并关 `DNSOverTLS`，或去掉 `resolve` 改用 `dns`。
+- 老机器常见旧调优残留：`net-tune-persist` / `bbr-optimize-persist` / `dns-purify-persist` / `initcwnd` / `cpa-sk5-whitelist` / `net-tcp-boot-watch(.timer)` 与 `zzz-bbr-ultimate.conf` / `zzz-local.conf` / `zzz-reserved-ports.conf` / `99-tfo.conf`。先 tar 备份再删；删完 `bbr-tune.sh apply`，`/etc/sysctl.d/` 只留 `zzz-vps-net.conf`。
+- 旧 `.bashrc` 可能仍 source 已删除的 `~/.acme.sh/acme.sh.env`，每次 ssh 都报错；删掉该行。
+
 ## 严禁事项
 
 - 不清盘重装系统、不换内核：清盘不可恢复，换内核可能开不了机且没有现场救援。
