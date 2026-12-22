@@ -1,0 +1,137 @@
+#!/usr/bin/env python3
+"""Validate the ssh-vps-manage skill package.
+
+Checks frontmatter (YAML), Agent Skills size limits, referenced files, and
+that every reference document has a When to Use section.
+"""
+import re
+import sys
+from pathlib import Path
+
+try:
+    import yaml
+except ImportError:  # pragma: no cover
+    print("ERROR: PyYAML is required (pip install pyyaml)")
+    sys.exit(2)
+
+SKILL_DIR = Path(__file__).resolve().parent.parent
+SKILL_MD = SKILL_DIR / "SKILL.md"
+REFS_DIR = SKILL_DIR / "references"
+
+DESCRIPTION_MAX = 1024
+DESCRIPTION_TARGET = 700  # repo convention: leave headroom under the spec limit
+COMPATIBILITY_MAX = 500
+NAME_RE = re.compile(r"^[a-z0-9]+(?:-[a-z0-9]+)*$")
+LINK_RE = re.compile(r"(?<![\w./-])((?:references/[A-Za-z0-9_.-]+\.md)|(?:scripts/[A-Za-z0-9_.-]+\.(?:sh|py)))")
+
+errors = []
+warnings = []
+
+
+def error(msg):
+    errors.append(msg)
+
+
+def warn(msg):
+    warnings.append(msg)
+
+
+def main():
+    if not SKILL_MD.is_file():
+        error(f"missing {SKILL_MD}")
+        return finish(0)
+
+    text = SKILL_MD.read_text(encoding="utf-8")
+    if not text.startswith("---\n") and not text.startswith("---\r\n"):
+        error("SKILL.md must start with '---' as the first bytes")
+        return finish(0)
+
+    match = re.match(r"^---\r?\n(.*?)\r?\n---\r?\n", text, re.S)
+    if not match:
+        error("SKILL.md frontmatter has no closing '---' line")
+        return finish(0)
+
+    try:
+        fm = yaml.safe_load(match.group(1))
+    except yaml.YAMLError as exc:
+        error(f"frontmatter is not valid YAML: {exc}")
+        return finish(0)
+    if not isinstance(fm, dict):
+        error("frontmatter must be a YAML mapping")
+        return finish(0)
+
+    name = fm.get("name")
+    if not isinstance(name, str) or not NAME_RE.match(name) or len(name) > 64:
+        error(f"invalid name: {name!r} (lowercase letters/digits/hyphens, <=64 chars)")
+    else:
+        print(f"OK: name = {name}")
+
+    description = fm.get("description")
+    if not isinstance(description, str) or not description.strip():
+        error("description is missing or empty")
+    else:
+        n = len(description)
+        print(f"OK: description = {n} chars (limit {DESCRIPTION_MAX})")
+        if n > DESCRIPTION_MAX:
+            error(f"description too long: {n} > {DESCRIPTION_MAX}")
+        elif n > DESCRIPTION_TARGET:
+            warn(f"description is {n} chars (> {DESCRIPTION_TARGET} target; still under the {DESCRIPTION_MAX} limit)")
+
+    compatibility = fm.get("compatibility")
+    if compatibility is not None:
+        if not isinstance(compatibility, str):
+            error("compatibility must be a string")
+        else:
+            n = len(compatibility)
+            print(f"OK: compatibility = {n} chars (limit {COMPATIBILITY_MAX})")
+            if n > COMPATIBILITY_MAX:
+                error(f"compatibility too long: {n} > {COMPATIBILITY_MAX}")
+
+    metadata = fm.get("metadata") or {}
+    version = metadata.get("version") if isinstance(metadata, dict) else None
+    if version is None:
+        warn("metadata.version is missing")
+    elif not re.match(r"^\d+\.\d+\.\d+$", str(version)):
+        warn(f"metadata.version {version!r} is not semver (x.y.z)")
+
+    # Every reference doc must exist and carry a When to Use section.
+    docs = [SKILL_MD]
+    if not REFS_DIR.is_dir():
+        error("references/ directory is missing")
+    else:
+        for ref in sorted(REFS_DIR.glob("*.md")):
+            docs.append(ref)
+            body = ref.read_text(encoding="utf-8")
+            if not re.search(r"^## When to Use\s*$", body, re.M):
+                error(f"{ref.relative_to(SKILL_DIR)}: missing '## When to Use' section")
+    print(f"OK: {len(docs) - 1} reference docs checked for When to Use")
+
+    # Every references/*.md and scripts/*.sh|py mentioned in docs must exist.
+    missing = set()
+    linked = set()
+    for doc in docs:
+        for rel in LINK_RE.findall(doc.read_text(encoding="utf-8")):
+            linked.add(rel)
+            if not (SKILL_DIR / rel).is_file():
+                missing.add((doc.relative_to(SKILL_DIR).as_posix(), rel))
+    for doc, rel in sorted(missing):
+        error(f"{doc}: linked file does not exist: {rel}")
+    print(f"OK: {len(linked)} linked files checked")
+
+    return finish(len(docs))
+
+
+def finish(_count):
+    for w in warnings:
+        print(f"WARN: {w}")
+    if errors:
+        for e in errors:
+            print(f"FAIL: {e}")
+        print(f"\nFAILED: {len(errors)} error(s)")
+        return 1
+    print("\nPASS: skill validation succeeded")
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

@@ -1,0 +1,28 @@
+{
+  "skill": "ssh-vps-manage",
+  "purpose": "Routing checks for the skill description: each should_trigger query must load ssh-vps-manage; each should_not_trigger query is a near-miss that belongs to another skill or domain.",
+  "should_trigger": [
+    "帮我把新买的 VPS 初始化一下，密码我稍后私聊发你",
+    "这台新服务器帮我开荒：改 SSH 端口、开防火墙、配 DNS 和 Swap",
+    "给这台 VPS 做一下 SSH 加固，关掉密码登录",
+    "看看我这几台 VPS 现在还在线吗",
+    "帮我在服务器上开 BBR",
+    "把 8080 端口在防火墙上放行",
+    "帮我把 VPS 的 DNS 换成 Cloudflare 和 Google",
+    "这台机器时间不对，帮我设成北京时间并同步",
+    "帮我在这台 VPS 上用 Caddy 配一个反向代理和证书",
+    "容器日志太大了，帮我清理一下服务器磁盘"
+  ],
+  "should_not_trigger": [
+    "帮我写一个 SSH 客户端脚本，用 Python paramiko 实现",
+    "给网站配个 Nginx 反向代理",
+    "给 GitHub 仓库配置 Actions 自动部署",
+    "帮我解释一下 SSH 公钥认证的原理",
+    "推荐几款便宜稳定的 VPS 商家",
+    "在 Cloudflare 上把域名的 A 记录改到新 IP",
+    "我 Windows 电脑怎么安装 WSL2",
+    "帮我看看这段 Python 代码为什么报错",
+    "本机 ~/.ssh/config 连不上 GitHub，帮我看看",
+    "给 MySQL 数据库做定时备份"
+  ]
+}

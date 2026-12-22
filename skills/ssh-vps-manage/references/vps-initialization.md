@@ -178,8 +178,8 @@ bash "$VPS_SH" connect <alias> 'ufw status verbose; cat /etc/resolv.conf; timeda
 
 ## 严禁事项
 
-- 不清盘重装系统、不换内核。
-- 云安全组没放行新端口就执行 `port`；没先放行 SSH 端口就 `ufw --force enable`。
-- 改 `authorized_keys`、sshd 配置或端口后，用复用连接（ControlMaster）当复验依据。
-- 把密码、私钥内容写进命令行参数、日志或聊天正文。
-- 跳过只读预检直接改配置；跳过用户确认直接改端口、关闭 IPv6 或开 UFW。
+- 不清盘重装系统、不换内核：清盘不可恢复，换内核可能开不了机且没有现场救援。
+- 云安全组没放行新端口就执行 `port`；没先放行 SSH 端口就 `ufw --force enable`：会立刻 SSH 失联，只能去商家面板救。
+- 改 `authorized_keys`、sshd 配置或端口后，用复用连接（ControlMaster）当复验依据：复用连接会跳过重新认证，给出假阳性。
+- 把密码、私钥内容写进命令行参数、日志或聊天正文：会留在进程列表、shell 历史和会话记录里造成泄露。
+- 跳过只读预检直接改配置；跳过用户确认直接改端口、关闭 IPv6 或开 UFW：可能改错机器或断掉正在使用的连接。

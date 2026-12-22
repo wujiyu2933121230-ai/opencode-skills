@@ -2,6 +2,12 @@
 
 用户问「这个站/这个 API 在我这边快不快」「能不能直连」时，用这套。比 ping 准：ping 只能测 ICMP，很多 CDN 不回 ICMP。
 
+## When to Use
+
+- 用户问「这个站/这个 API 在我这边快不快」「哪个入口快」「能不能直连」，需要分段测 DNS/TCP/TLS/TTFT 延迟
+- 判断 Cloudflare `cf-ray` 边缘位置、优选 IP、横比多入口/多网关或测推理 TTFT
+- 不适用：服务本机是否健康、端口是否真的对外开放——看 `references/host-health-check.md` 与 `references/exposure-audit.md`
+
 ## 一条命令搞定（curl 自带分段时间）
 
 ```bash

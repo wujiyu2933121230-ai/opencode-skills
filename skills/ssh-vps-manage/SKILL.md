@@ -1,6 +1,6 @@
 ---
 name: ssh-vps-manage
-description: "Manage VPS servers over SSH: initialize a fresh VPS end to end (register host and per-host key, lock password login, switch SSH port, UFW firewall, DNS/IPv6, timezone, swap, optional BBR), then run read-only health checks, tune BBR, manage UFW rules, set DNS/IPv6/address preference, configure timezone and swap, set up Caddy reverse proxy/static sites and TLS, manage Docker containers, and run apt upgrades and disk cleanup. Use when the user asks to initialize a new VPS, SSH into or manage a VPS, add a new server alias, change the SSH port, harden login, check server status or resource usage, enable BBR, open firewall ports with UFW, change DNS or disable IPv6, resize swap, deploy Caddy sites, or clean up Docker or disk space. 触发词：VPS、新机初始化、初始化、服务器、SSH、远程登录、跳板机、密钥、改端口、SSH 加固、巡检、BBR、防火墙、UFW、放行端口、DNS、IPv6、Swap、Caddy、反向代理、证书、Docker、清理磁盘、系统更新。"
+description: "Manage VPS servers over SSH: initialize a fresh VPS (per-host key, lock password login, SSH port switch, UFW firewall, DNS/IPv6, timezone, swap, optional BBR), plus health checks, Caddy/TLS, Docker, apt upgrades and disk cleanup. Use when the user asks to SSH into a VPS, provision a new server, harden login, change the SSH port, open firewall ports, change DNS/IPv6, resize swap, deploy Caddy, or clean up Docker/disk. 触发词：VPS、初始化、新机初始化、新机开荒、开荒、新服务器配置、provision/bootstrap、服务器、SSH、远程登录、跳板机、密钥、改端口、SSH 加固、巡检、BBR、防火墙、UFW、放行端口、DNS、IPv6、Swap、Caddy、反向代理、证书、Docker、清理磁盘、系统更新。Use whenever any of these comes up, even if the user doesn't explicitly name a skill."
 license: MIT
 compatibility: "Requires bash, ssh, ssh-keygen (OpenSSH) and a working python3 or python locally (used for SSH config editing; Windows app-store stub does not count); expect for password-based key deployment (not bundled with Git Bash — use WSL or append the public key manually). Remote hosts: Debian/Ubuntu Linux with systemd. Works on Linux, macOS, and Windows via Git Bash or WSL. Optional on remote: python3, ufw, Caddy, Docker."
 metadata:
@@ -139,6 +139,7 @@ bash "$VPS_SH" rm <alias>                                            # 仅从本
 
 ## 验证与回归测试
 
+- 结构与 frontmatter 校验（frontmatter、description ≤1024 且目标 ≤700、compatibility ≤500、引用文件存在、每份 reference 有 `## When to Use`）：`python3 $SKILL_DIR/scripts/validate-skill.py`
 - 离线安全回归（不触碰真实机器）：`bash $SKILL_DIR/scripts/verify-skill.sh`（显式传 `<test-alias>` 才跑在线项；含 per-host key 与随机端口范围断言）。
 - 容器沙盒全链路测试（`add --password-stdin`、per-host key、`lock`/`port`/回滚/复用假阳性/`push` 回滚/ProxyJump）：`bash $SKILL_DIR/scripts/verify-skill.sh --docker`（约 40s；等价直跑 `scripts/test-in-docker.sh`）。
 - 改密钥/端口/连接逻辑后两者都跑；Docker E2E 中新别名不继承已有密钥，测试需预装各自的 `~/.ssh/vps-keys/<alias>.pub` 或走 `--password-stdin`。

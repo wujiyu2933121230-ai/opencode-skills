@@ -27,14 +27,19 @@ mkdir -p ~/.hermes/skills && cp -r skills/ssh-vps-manage ~/.hermes/skills/
 
 - `skills/ssh-vps-manage/SKILL.md` — entry point, command reference, safety rules, verification
 - `skills/ssh-vps-manage/references/` — topic guides
-- `skills/ssh-vps-manage/scripts/` — helper scripts and offline/Docker tests
+- `skills/ssh-vps-manage/scripts/` — helper scripts, validator, and offline/Docker tests
+- `skills/ssh-vps-manage/evals/triggers.json` — routing trigger queries for tuning the description
 
 ## Verification
 
 ```bash
 SKILL_DIR=/path/to/skills/ssh-vps-manage
+pip install pyyaml
+python3 "$SKILL_DIR/scripts/validate-skill.py"   # frontmatter, char limits, links, When to Use
 bash "$SKILL_DIR/scripts/verify-skill.sh"
 bash "$SKILL_DIR/scripts/verify-skill.sh" --docker
 ```
+
+GitHub Actions runs the validator, `bash -n` syntax check, and offline regression tests on every push and pull request.
 
 No machine-specific hosts, private repositories, product-specific panel bindings, or credentials are included. Defaults are stored under `~/.ssh/vps.config` and `~/.ssh/vps-keys/<alias>`.

@@ -2,6 +2,12 @@
 
 当直连某台目标 VPS 延迟高或晚高峰丢包严重时，可选用资产中具备优质回国/互联线路（如 CN2 GIA / 9929 / CMIN2）的受管节点作为 SSH 跳板机。
 
+## When to Use
+
+- 直连目标 VPS 延迟高、晚高峰丢包，需要选线路好的受管节点做 SSH 跳板（`add --jump` / ProxyJump / ProxyCommand）
+- 「跳板配了但连不上」的三层排查、`-J` 不继承私钥、跳板未认证连接堆积
+- 不适用：单机常规接入、改密钥或改端口——直接用 `ssh-vps.sh add` / `lock` / `port`
+
 ## 1. 使用脚本直接注册或绑定跳板机（推荐）
 
 `ssh-vps.sh` 原生支持 `--jump` 参数，并会在 `status`（含 `--all`）、`lock`、`port`、`sync-key` 等使用 `-F /dev/null` 的无复用探针中自动把 `ProxyJump` 转译为无复用的 `ProxyCommand`（且后续执行 `port` 改端口或 `add` 更新时会自动保留块内的 `ProxyJump` 与其他自定义指令）：

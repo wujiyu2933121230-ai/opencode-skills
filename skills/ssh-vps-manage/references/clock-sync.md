@@ -1,6 +1,6 @@
 # VPS 时钟同步：诊断与 NTS 兜底
 
-## When to Use（何时读）
+## When to Use
 
 `timedatectl` 显示 `System clock synchronized: no`；`chronyc tracking` 里 `Leap status: Not synchronised`；或外部面板或监控系统报 `time_offset_seconds` 非零 / 「服务器时间有误差」。
 

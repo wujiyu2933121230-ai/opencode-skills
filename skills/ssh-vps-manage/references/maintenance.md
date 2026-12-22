@@ -1,5 +1,11 @@
 # 批量系统更新与磁盘残留安全清理
 
+## When to Use
+
+- 批量 `apt upgrade`、配置自动安全更新、修复 `dpkg` 半配置包（如 grub-pc）
+- 磁盘清理（安装残留、Docker 日志、APT 缓存、旧内核、journal）、数据库备份归档红线、废弃服务下线
+- 不适用：改 SSH/防火墙/DNS（见 SKILL.md 对应专题）；清盘重装系统不在本 skill 范围
+
 ## 1. 批量系统更新（防 conffile 交互卡死）
 
 由于 `lock` / `port` 修改过 `/etc/ssh/sshd_config`，直接运行普通 `apt upgrade -y` 在遇到 `openssh-server` 等包更新时会弹出交互式配置保留询问，导致前台命令挂起超时或无人值守任务失败。必须显式传入 `DEBIAN_FRONTEND=noninteractive` 与 `dpkg` 旧配置保留参数。
