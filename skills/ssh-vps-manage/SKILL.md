@@ -5,7 +5,7 @@ license: MIT
 compatibility: "Requires bash, ssh, ssh-keygen (OpenSSH) and a working python3 or python locally (used for SSH config editing; Windows app-store stub does not count); expect for password-based key deployment (not bundled with Git Bash — use WSL or append the public key manually). Remote hosts: Debian/Ubuntu Linux with systemd. Works on Linux, macOS, and Windows via Git Bash or WSL. Optional on remote: python3, ufw, Caddy, Docker."
 metadata:
   author: ssh-vps-manage contributors
-  version: "1.1.2"
+  version: "1.2.0"
   hermes:
     tags: [ssh, vps, devops, server, security, bbr, ufw, dns, caddy, docker]
 ---
@@ -25,7 +25,7 @@ metadata:
 | 场景 | 参考文档 | 配套脚本 |
 | --- | --- | --- |
 | SSH 接入、密钥、端口、lock、同步/巡检、深度排障 | 本文件 + 下方专题参考 | `scripts/ssh-vps.sh` |
-| **全新 VPS 初始化全流程**（本地/远端依赖→接入→预检→lock→port→UFW→DNS→时间→Swap→BBR→验收） | `references/vps-initialization.md` | 各步骤配套脚本/参考 |
+| **全新 VPS 初始化全流程**（本地依赖→接入→预检→远端基础工具→lock→port→UFW→DNS→时间→Swap→BBR→验收） | `references/vps-initialization.md` | 各步骤配套脚本/参考 |
 | BBR 调优（status / apply / check / revert） | `references/bbr-tuning.md` | `scripts/bbr-tune.sh` |
 | UFW 防火墙规则 | `references/ufw-firewall.md` | — |
 | 混合 DNS、IPv6 开关、IPv4/IPv6 优先 | `references/vps-dns-ipv6.md` | — |
@@ -120,7 +120,7 @@ bash "$VPS_SH" rm <alias>                                            # 仅从本
 
 ## 专题参考（`references/`）
 
-- 全新 VPS 初始化全流程（本地依赖 → add → 只读预检 → 远端依赖 → lock → port → UFW → DNS → 时间 → Swap → BBR → 总验收） → `references/vps-initialization.md`
+- 全新 VPS 初始化全流程（本地依赖 → add → 只读预检 → 远端基础工具 → lock → port → UFW → DNS → 时间 → Swap → BBR → 总验收） → `references/vps-initialization.md`
 - 批量无交互 `apt-get upgrade`、自动安全更新、磁盘清理与 `.sql` 备份归档 → `references/maintenance.md`
 - 跳板机 / ProxyJump / `ProxyCommand` 与“跳板配了但连不上”的三层排查 → `references/jump-host.md`
 - 客户端私钥体检与修复（权限、尾部换行/CRLF/编码、指纹反查、滞留连接清理） → `references/client-key-repair.md`；脚本 `scripts/keyfile-doctor.sh`

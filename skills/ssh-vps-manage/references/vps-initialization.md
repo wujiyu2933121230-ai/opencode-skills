@@ -25,7 +25,7 @@
 | 0 | 本地依赖检查（运行 skill 的电脑） | `ssh`/`ssh-keygen`/`python3`/`expect` 可用；缺 `expect` 时走手工公钥路径 | 本文件 + SKILL.md 运行依赖 |
 | 1 | 登记别名、生成并下发该机专属密钥 | `status <alias>` 为 online，且用 `~/.ssh/vps-keys/<alias>` | 本文件 + SKILL.md 接入流程 |
 | 2 | 只读预检（不改任何东西） | 已记录系统/端口/内存/防火墙/IPv6 现状 | 本文件 |
-| 3 | 安装远端基础依赖 | `curl`/`gpg`/`ufw` 可用，`apt-get` 无报错 | 本文件 |
+| 3 | 安装远端基础工具（git、python3、常用诊断工具） | 验收命令无 `missing:` 行；`apt-get` 无报错 | 本文件 |
 | 4 | 关密码登录（`lock`） | `sshd -T` 生效为 `passwordauthentication no`、`kbdinteractiveauthentication no`，新连接密码被拒 | SKILL.md `lock` 契约 |
 | 5 | 换随机高端口（`port`） | 新端口全新连接可登、旧端口关闭、`vps.config` 端口已更新 | SKILL.md `port` 契约 |
 | 6 | UFW 放行 SSH 并开启 | `ufw status verbose` 含 SSH 端口，全新连接仍可登 | `references/ufw-firewall.md` |
@@ -81,17 +81,19 @@ bash "$VPS_SH" connect <alias> 'ufw status verbose 2>&1 || true; command -v ufw 
 - 已有自定义 iptables/nftables 规则或开着 Docker 的机器不要直接开 UFW，先按 `references/ufw-firewall.md` 向用户说明。
 - 记下当前 SSH 端口与 `sshd -T` 实际值（含 `permitrootlogin` 现值），后续每一步都以实读为准，不靠猜。
 
-## 3. 安装远端基础依赖（只读预检之后）
+## 3. 安装远端基础工具（只读预检之后）
 
 ```bash
-bash "$VPS_SH" connect <alias> 'export DEBIAN_FRONTEND=noninteractive; apt-get update -qq && apt-get install -y -qq ca-certificates curl gnupg ufw'
-bash "$VPS_SH" connect <alias> 'for c in curl gpg ufw; do command -v "$c" >/dev/null || echo "missing: $c"; done; curl --version | head -1; ufw --version | head -1'
+bash "$VPS_SH" connect <alias> 'apt-get update -qq && DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends ca-certificates curl wget gnupg git python3 python3-pip python-is-python3 python3-venv unzip zip jq nano htop tmux dnsutils lsof rsync mtr-tiny traceroute tree ncdu ufw && apt-get clean'
+bash "$VPS_SH" connect <alias> 'for c in git curl wget gpg python python3 pip3 unzip zip jq nano htop tmux dig lsof rsync mtr traceroute tree ncdu ufw; do command -v "$c" >/dev/null || echo "missing: $c"; done; echo tools-check-done'
 ```
 
-- 安装 `ca-certificates curl gnupg ufw`：后续 Caddy 官方源与 Docker 官方脚本需要 `curl`/`gnupg`/`ca-certificates`，UFW 步骤需要 `ufw`；最小化 Debian/Ubuntu 镜像常缺这些包。
-- 若 `apt-get update` 解析失败，先按 `references/vps-dns-ipv6.md` 检查 `/etc/resolv.conf`；非 root 登录用户需在命令前加 `sudo`。
+- 安装内容：`git`、`python3`（含 `python-is-python3`、`pip`、`venv`）、`curl`/`wget`/`ca-certificates`、`gnupg`、压缩工具、`jq`、编辑器 `nano`，以及 `htop`/`tmux`/`dnsutils`/`lsof`/`rsync`/`mtr-tiny`/`traceroute`/`tree`/`ncdu` 等诊断工具；`ufw` 也在这里一次装好。**不装 `sudo`**（直接 root），编辑器固定 `nano`。
+- 后续 Caddy 官方源与 Docker 官方脚本需要的 `curl`/`gnupg`/`ca-certificates` 已包含在内；最小化 Debian/Ubuntu 镜像常缺这些包。
+- 安装前确认根分区可用空间 ≥ 300MB（实测最小 Debian 装完并清缓存约 230MB）；空间不足就先问用户，不要硬装。这些是命令行工具，不是后台服务，平时不占内存。
+- 若 `apt-get update` 解析失败，先按 `references/vps-dns-ipv6.md` 检查 `/etc/resolv.conf`；非 root 登录用户需在命令前加 `sudo`（本流程用 root 登录）。
 - `chrony` 不放进基础依赖（会与 `systemd-timesyncd` 冲突），按步骤 8 的条件安装；Docker/Caddy 本体仍按各自专题文档安装。
-- 验收：上面命令无 `missing:` 输出；`apt-get` 无报错。若预检发现 Docker/自定义 iptables/nftables，仍按 `references/ufw-firewall.md` 确认后再启用 UFW。
+- 验收：上面命令无 `missing:` 输出（只看到 `tools-check-done`）；`apt-get` 无报错。若预检发现 Docker/自定义 iptables/nftables，仍按 `references/ufw-firewall.md` 确认后再启用 UFW。
 
 ## 4. 关密码登录（lock）
 
@@ -195,7 +197,7 @@ bash "$VPS_SH" connect <alias> 'ufw status verbose; cat /etc/resolv.conf; timeda
 回报必须写清：
 
 - 系统版本与内核；别名、IP、端口、登录方式（仅密钥）
-- 基础依赖安装结果（本地依赖是否齐全；远端 `curl`/`gpg`/`ufw` 是否可用）
+- 基础工具安装结果（本地依赖是否齐全；远端是否无 `missing:` 输出）
 - `sshd -T` 实际生效值（含 `permitrootlogin` 原值照实写）；密码登录被拒的实测结果
 - UFW 是否开启、放行了哪些端口
 - DNS 写入内容与解析验证；IPv6 开关/地址优先状态（没改也写明没动）
