@@ -63,6 +63,7 @@ ssh -F ~/.ssh/vps.config <alias> \
 ## 3. 内核清理的收尾验证
 
 - **内核：`autoremove --purge` 挑不出来时要显式点名**。装过多个内核的机器，多余的发行版内核不会被判定为冗余，需 `DEBIAN_FRONTEND=noninteractive apt-get purge -y linux-image-<旧版本> linux-headers-<旧版本>`。
+- **严禁用 `linux-image-6.1*` 这类通配符**：apt 的包名通配匹配范围比直觉大，`6.1*` 会匹配到 `6.12.x`，可能误删备用内核甚至正在运行的内核（dpkg 通常会以 running kernel 中止，但备用内核可能已被先删）。先 `dpkg -l 'linux-image*'` 列出完整包名，再精确点名 `linux-image-6.12.88+deb13-amd64` 等；清完确认 `uname -r` 对应内核包仍在、`/boot/vmlinuz-*` 与 `initrd.img-*` 完整。
 - **收尾必查引导项**：`update-grub` 后三样对齐——`grep -c '^menuentry' /boot/grub/grub.cfg`（应为 1）、`ls /usr/lib/modules`、`uname -r`。对不上就是删了正在用的内核，下次重启进不了系统；同时确认 `/boot` 下对应的 `vmlinuz-*` 与 `initrd.img-*` 都在。
 - **安装包残留与已装面板要区分**：删 `/root/<panel>-linux-amd64/` 类目录前，先同时确认 `/opt/<panel>`、`command -v <panel-ctl>`、`systemctl list-units --all | grep -i <panel>` 三者都不存在；任何一项在就说明面板在用，只能删 `.tar.gz`。
 
