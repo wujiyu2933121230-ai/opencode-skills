@@ -76,6 +76,11 @@ trap cleanup_offline EXIT
 assert_ok "syntax: ssh-vps.sh"       bash -n "$VPS_SH"
 assert_ok "syntax: ssh-vps-run.sh"   bash -n "$VPS_RUN"
 assert_ok "syntax: verify-skill.sh"  bash -n "$0"
+for vps_extra in net-limit.sh initcwnd-tune.sh; do
+  if [[ -f "$SCRIPT_DIR/$vps_extra" ]]; then
+    assert_ok "syntax: $vps_extra" bash -n "$SCRIPT_DIR/$vps_extra"
+  fi
+done
 if [[ -f "$VPS_DOCKER_TEST" ]]; then
   assert_ok "syntax: test-in-docker.sh" bash -n "$VPS_DOCKER_TEST"
 fi
@@ -207,6 +212,26 @@ assert_fail "push missing local file" env \
 assert_ok "rm alias" env \
   HOME="$OFFLINE_DIR/home" SSH_VPS_CONFIG="$OFFLINE_DIR/home/.ssh/vps.config" \
   bash "$VPS_SH" rm demo-node
+
+# net-limit.sh: no state file -> remove must refuse (never touch someone else's root qdisc)
+nl_root() { if [[ "$(id -u)" -eq 0 ]]; then "$@"; else sudo -n "$@"; fi; }
+if [[ "$(id -u)" -eq 0 ]] || { command -v sudo >/dev/null 2>&1 && sudo -n true >/dev/null 2>&1; }; then
+  NL_TMP="$OFFLINE_DIR/net-limit"
+  mkdir -p "$NL_TMP/state" "$NL_TMP/bin"
+  NL_LOG="$NL_TMP/systemctl.log"
+  cat > "$NL_TMP/bin/systemctl" <<EOF
+#!/usr/bin/env bash
+echo "systemctl \$*" >> "$NL_LOG"
+exit 0
+EOF
+  chmod +x "$NL_TMP/bin/systemctl"
+  assert_fail "net-limit remove refuses without state" nl_root env \
+    NET_LIMIT_STATE_DIR="$NL_TMP/state" NET_LIMIT_UNIT="$NL_TMP/net-limit.service" \
+    NET_LIMIT_BIN="$NL_TMP/net-limit.sh" NET_LIMIT_SYSTEMCTL="$NL_TMP/bin/systemctl" \
+    bash "$SCRIPT_DIR/net-limit.sh" remove
+else
+  echo "  SKIP  net-limit remove guard (needs root or passwordless sudo)"
+fi
 
 # --- 2. Optional Docker Sandbox Mode ---
 if [[ "$MODE" == "--docker" ]]; then

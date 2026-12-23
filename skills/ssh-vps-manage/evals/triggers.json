@@ -12,6 +12,9 @@
   {"query": "我昨天在 RackNerd 买了个 Debian 13 的机器，IP 是 203.0.113.10，现在只有 root 密码登录，想让你帮我把端口改了、关掉密码登录，再顺手配下防火墙和 Swap", "should_trigger": true},
   {"query": "刚重装完一台新 VPS，把初始化那一套走一遍吧，云厂商安全组那边我去放行，你告诉我什么时候改端口", "should_trigger": true},
   {"query": "你之前帮我管的那台 hk-proxy 是不是又连不上了？先帮我排查下是不是被 ban 了，然后看下机器状态", "should_trigger": true},
+  {"query": "帮我给 hk-proxy 限速 285M，做成开机自动生效", "should_trigger": true},
+  {"query": "这台 9929 线路晚上总排队，帮我用 htb 做个 200M 的流量整形", "should_trigger": true},
+  {"query": "给新机初始化时把 initcwnd 弄成 32，顺便确认接口带宽和默认路由参数", "should_trigger": true},
   {"query": "帮我写一个 SSH 客户端脚本，用 Python paramiko 实现", "should_trigger": false},
   {"query": "给网站配个 Nginx 反向代理", "should_trigger": false},
   {"query": "给 GitHub 仓库配置 Actions 自动部署", "should_trigger": false},
@@ -24,5 +27,8 @@
   {"query": "给 MySQL 数据库做定时备份", "should_trigger": false},
   {"query": "帮我写一个 Ansible playbook，批量给公司 20 台内网服务器做 SSH 密钥轮换", "should_trigger": false},
   {"query": "我本地 WSL 的 Ubuntu 22.04 磁盘快满了，帮我看看根目录大文件在哪", "should_trigger": false},
-  {"query": "帮我写一篇关于 SSH 端口安全加固的博客文章，面向新手", "should_trigger": false}
+  {"query": "帮我写一篇关于 SSH 端口安全加固的博客文章，面向新手", "should_trigger": false},
+  {"query": "帮我写个 tc 脚本，在测试环境模拟 10% 丢包", "should_trigger": false},
+  {"query": "讲下 TCP initcwnd 的原理，为什么默认是 10", "should_trigger": false},
+  {"query": "在 Linux 上用 tc netem 模拟 100ms 延迟做压测", "should_trigger": false}
 ]

@@ -6,8 +6,9 @@ set -uo pipefail
 
 CMD="${1:-status}"
 CWND="${INITCWND:-32}"
-BIN=/usr/local/sbin/initcwnd-tune.sh
-UNIT=/etc/systemd/system/initcwnd-tune.service
+BIN=${INITCWND_BIN:-/usr/local/sbin/initcwnd-tune.sh}
+UNIT=${INITCWND_UNIT:-/etc/systemd/system/initcwnd-tune.service}
+SYSTEMCTL=${INITCWND_SYSTEMCTL:-systemctl}
 
 info() { printf '[OK] %s\n' "$*"; }
 warn() { printf '[!] %s\n' "$*"; }
@@ -50,6 +51,17 @@ apply_routes() {
     return 0
 }
 
+revert_routes() {
+    local fam r clean
+    for fam in -4 -6; do
+        r=$(route_get "$fam")
+        [ -n "$r" ] || continue
+        clean=$(clean_route "$r")
+        # shellcheck disable=SC2086
+        ip "$fam" route change $clean >/dev/null 2>&1 || true
+    done
+}
+
 install_unit() {
     need_root
     if [ "$(readlink -f "$0" 2>/dev/null)" != "$BIN" ]; then
@@ -69,8 +81,13 @@ ExecStart=$BIN _boot
 [Install]
 WantedBy=multi-user.target
 EOF
-    systemctl daemon-reload
-    systemctl enable initcwnd-tune.service >/dev/null 2>&1 || { err "enable initcwnd-tune.service 失败"; return 1; }
+    "$SYSTEMCTL" daemon-reload >/dev/null 2>&1 || true
+    if ! "$SYSTEMCTL" enable initcwnd-tune.service >/dev/null 2>&1; then
+        rm -f "$UNIT"
+        "$SYSTEMCTL" daemon-reload >/dev/null 2>&1 || true
+        err "enable initcwnd-tune.service 失败"
+        return 1
+    fi
 }
 
 show_status() {
@@ -89,8 +106,8 @@ show_status() {
         fi
         printf '  IPv%s: %s [%s]\n' "${fam#-}" "$r" "$mark"
     done
-    if systemctl is-enabled initcwnd-tune.service >/dev/null 2>&1; then
-        echo "开机单元: initcwnd-tune.service enabled（$(systemctl is-active initcwnd-tune.service 2>/dev/null)）"
+    if "$SYSTEMCTL" is-enabled initcwnd-tune.service >/dev/null 2>&1; then
+        echo "开机单元: initcwnd-tune.service enabled（$("$SYSTEMCTL" is-active initcwnd-tune.service 2>/dev/null)）"
     else
         echo "开机单元: initcwnd-tune.service 未启用"
     fi
@@ -113,9 +130,21 @@ check_all() {
 case "$CMD" in
 apply)
     need_root
-    if ! install_unit; then exit 1; fi
-    if ! apply_routes; then exit 1; fi
-    if ! check_all; then err "逐族回读失败"; exit 1; fi
+    if ! apply_routes; then
+        revert_routes
+        err "设置 initcwnd 失败，已还原路由参数"
+        exit 1
+    fi
+    if ! check_all; then
+        revert_routes
+        err "逐族回读失败，已还原路由参数"
+        exit 1
+    fi
+    if ! install_unit; then
+        revert_routes
+        err "写入开机单元失败，已还原路由参数"
+        exit 1
+    fi
     info "已应用 initcwnd/initrwnd $CWND，开机由 initcwnd-tune.service 重放"
     show_status || true
     ;;
@@ -125,7 +154,10 @@ _boot)
         [ -n "$(route_get -4)" ] || [ -n "$(route_get -6)" ] && break
         sleep 2
     done
-    apply_routes >/dev/null 2>&1 || exit 0
+    if ! apply_routes >/dev/null 2>&1; then
+        err "开机重放 initcwnd 失败"
+        exit 1
+    fi
     ;;
 status)
     show_status
@@ -135,16 +167,10 @@ check)
     ;;
 revert)
     need_root
-    for fam in -4 -6; do
-        r=$(route_get "$fam")
-        [ -n "$r" ] || continue
-        clean=$(clean_route "$r")
-        # shellcheck disable=SC2086
-        ip "$fam" route change $clean >/dev/null 2>&1 || true
-    done
-    systemctl disable --now initcwnd-tune.service >/dev/null 2>&1 || true
+    revert_routes
+    "$SYSTEMCTL" disable --now initcwnd-tune.service >/dev/null 2>&1 || true
     rm -f "$UNIT"
-    systemctl daemon-reload
+    "$SYSTEMCTL" daemon-reload >/dev/null 2>&1 || true
     info "已移除默认路由 initcwnd/initrwnd 与开机单元（脚本保留在 $BIN）"
     ;;
 *)

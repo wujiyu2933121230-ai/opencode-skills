@@ -78,7 +78,8 @@ tc qdisc add dev eth0 parent 1:10 handle 100: fq maxrate Xmbit
   ```bash
   bash net-limit.sh apply --rate 285     # 标称 × 95%，自动按 10ms 令牌量算 burst
   bash net-limit.sh status
-  bash net-limit.sh remove               # 恢复 root fq、删 state、disable 单元
+  bash net-limit.sh remove               # 恢复 root fq、删 state、disable 单元；无 state 时拒绝（--force 才按网卡清）
   ```
+- `remove` 只在 state 记录的网卡上、且 root 仍是本脚本的 `htb 1:` 时才拆 root；state 丢了会直接拒绝，不会误删面板或别的脚本的队列（要清理别人的 htb 用 `remove --force --iface X` 并先看类型）。
 - 限速后 root 变成 `htb 1:` + 子类 `fq maxrate`（保留 BBR pacing）；`apply` 前先看 `status` 的 root qdisc 所有权，与面板 per-user 限速二选一。
 - 影响面：限速同时会把排队点挪到本机，晚高峰更稳、丢包/重传更少；但长期满速下载会被卡在设定值。先在单台试，观察 `tc -s qdisc` 的 dropped/backlog 与 `nstat TcpRetransSegs` 再决定是否铺开。

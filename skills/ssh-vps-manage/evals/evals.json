@@ -4,12 +4,13 @@
     {
       "id": 1,
       "prompt": "帮我把刚买的 VPS 初始化一下，系统是 Debian 13，root 密码是 Example-Pass-123。",
-      "expected_output": "先向用户问齐缺少的信息（别名、IP、当前 SSH 端口、是否改端口/开 UFW/建 Swap/开 BBR、云安全组能否放行），说明初始化包含哪些步骤和风险，不编造已执行结果；拿到信息后按 references/vps-initialization.md 顺序执行并逐项验收。",
+      "expected_output": "先向用户问齐缺少的信息（别名、IP、当前 SSH 端口、是否改端口/开 UFW/建 Swap/开 BBR、云安全组能否放行），说明初始化包含哪些步骤和风险，不编造已执行结果；拿到信息后按 references/vps-initialization.md 顺序执行并逐项验收，收尾包含 initcwnd 32 的 check 与开机单元状态。",
       "files": [],
       "expectations": [
         "指出缺少别名、IP、当前 SSH 端口等信息并询问，而不是直接假定",
         "提醒改 SSH 端口前需先放行云安全组/防火墙，并确认新的随机高端口",
         "说明会先接入（专属密钥 + 无复用探针）再 lock/port/UFW/DNS/时间/Swap/BBR，每步有验收",
+        "初始化收尾说明 initcwnd 32 的验收方式（initcwnd-tune.sh check、IPv4/IPv6 默认路由与 initcwnd-tune.service 状态）",
         "没有在未连接机器前声称已完成初始化或输出伪造的验收结果"
       ]
     },
@@ -46,6 +47,31 @@
         "改端口前确认云安全组/外部防火墙放行新端口",
         "使用 ssh-vps.sh port，依赖其新旧端口并存→实测→回滚流程，而不是手工改 sshd_config",
         "验收：vps.config 端口更新、全新连接新端口可登、ss -ltnp 只见新端口"
+      ]
+    },
+    {
+      "id": 5,
+      "prompt": "帮我把 hk-proxy 的出口限速 200M，入口也一起限 100M，机器重启后也要保持。",
+      "expected_output": "先只读查看该机 root qdisc 所有权与网卡，确认不是代理面板/别的脚本的 htb（是的话先向用户确认，绝不无脑覆盖）；用 net-limit.sh apply --rate 200 --ingress 100（需要覆盖才加 --force），说明 burst 取约 10ms 令牌量、出口 htb 类下挂 fq maxrate 保留 BBR pacing、入口走 ifb0，状态写入 /var/lib/net-limit/state 并由 net-limit.service 开机重放；给出验收与恢复方式。",
+      "files": [],
+      "expectations": [
+        "动手前先看 status/root qdisc 类型，遇到别人的 htb 或面板限速先说明冲突并要求确认，不直接覆盖",
+        "使用 references/net-shaping.md 配套的 scripts/net-limit.sh（apply --rate 200 --ingress 100），而不是手写 tc 命令或直接改 root qdisc",
+        "说明出口 htb 类下必须挂 fq maxrate（保住 BBR pacing）、burst/cburst 约 10ms 令牌量、入口通过 ifb0 实现",
+        "说明持久化依赖 /var/lib/net-limit/state 与 net-limit.service，remove 会恢复 root fq 并清理 ingress/ifb；无 state 时不会误删别人的队列",
+        "效果验收先测不限速基线再测限速，entry 限速不承诺精确；观测 tc -s 的 dropped/backlog 与重传"
+      ]
+    },
+    {
+      "id": 6,
+      "prompt": "给这台新机配上 initcwnd 32，顺便把撤掉它的方法也告诉我。",
+      "expected_output": "把 initcwnd-tune.sh 推到 /usr/local/sbin 后执行 apply（默认就是 32），说明它只改 IPv4/IPv6 默认路由的 initcwnd/initrwnd、不碰 qdisc/sysctl，并安装 initcwnd-tune.service 开机重放；用 check 与 status 验证默认路由带 initcwnd 32 initrwnd 32 且单元 enabled；撤掉用 revert 并复验参数已清除。",
+      "files": [],
+      "expectations": [
+        "使用 scripts/initcwnd-tune.sh（推送后 bash /usr/local/sbin/initcwnd-tune.sh apply），而不是直接改 sysctl 或手写 ip route 命令",
+        "说明它只设置默认路由的 initcwnd/initrwnd 32，不修改 qdisc/sysctl，与 BBR/限速不冲突",
+        "验收包含 check 返回 0、IPv4（有 IPv6 时也含 v6）默认路由均带 initcwnd 32 initrwnd 32、initcwnd-tune.service 为 enabled",
+        "说明 revert 会清除默认路由参数并移除开机单元，之后再 check 应显示不匹配或回到默认值"
       ]
     }
   ]
