@@ -287,12 +287,13 @@ remove)
         exit 0
     fi
     if [ -f "$STATE" ]; then
+        root_cleaned=0
+        if remove_owned; then root_cleaned=1; fi
+        rm -f "$STATE"
         "$SYSTEMCTL" disable --now net-limit.service >/dev/null 2>&1 || true
-        if remove_owned; then
-            rm -f "$STATE"
+        if [ "$root_cleaned" = 1 ]; then
             say "已移除限速，root qdisc 恢复 fq"
         else
-            rm -f "$STATE"
             say "已删除 state 并停用开机单元；root qdisc 非本脚本的 htb 1:，未改动"
         fi
     elif [ "$FORCE" = 1 ]; then
