@@ -1,11 +1,11 @@
 ---
 name: ssh-vps-manage
-description: "Manage VPS servers over SSH: initialize a fresh VPS (per-host key, lock password login, SSH port switch, UFW firewall, DNS/IPv6, timezone, swap, optional BBR/initcwnd tuning, htb rate limiting), plus health checks, Caddy/TLS, Docker, apt upgrades, disk cleanup. Use when asked to SSH into a VPS, provision a new server, harden login, change the SSH port, open firewall ports, change DNS/IPv6, resize swap, deploy Caddy, limit bandwidth, or clean up Docker/disk. 触发词：VPS、初始化、新机初始化、新机开荒、开荒、新服务器配置、provision/bootstrap、服务器、SSH、远程登录、跳板机、密钥、改端口、SSH 加固、巡检、BBR、initcwnd、限速、htb、tc、带宽、口速、流量整形、网络调优、防火墙、UFW、放行端口、DNS、IPv6、Swap、Caddy、反向代理、证书、Docker、清理磁盘、系统更新。Use whenever these come up."
+description: "Manage VPS servers over SSH: initialize a fresh VPS (per-host key, lock password login, SSH port switch, UFW firewall, DNS/IPv6, timezone, swap, optional BBR/initcwnd tuning, htb rate limiting), plus health checks, Caddy/TLS, Docker, apt upgrades, disk cleanup. Use when asked to provision, harden, retune, inspect, or clean up the user's own VPS. Not for writing SSH scripts/blog posts, Ansible playbooks, or VPS shopping advice. 触发词：VPS、初始化、新机开荒、开荒、新服务器配置、provision/bootstrap、服务器、SSH、远程登录、跳板机、密钥、改端口、SSH 加固、巡检、BBR、initcwnd、限速、htb、tc 限速、带宽、口速、流量整形、网络调优、防火墙、UFW、放行端口、DNS、IPv6、Swap、Caddy、Caddy 反向代理、证书、Docker、清理磁盘、系统更新。Use whenever these come up."
 license: MIT
 compatibility: "Requires bash, ssh, ssh-keygen (OpenSSH) and a working python3 or python locally (used for SSH config editing; Windows app-store stub does not count); expect for password-based key deployment (not bundled with Git Bash — use WSL or append the public key manually). Remote hosts: Debian 13 (Ubuntu 22.04+ works too) with systemd. Works on Linux, macOS, and Windows via Git Bash or WSL. The init installs base tools (git, python3, ufw…); Caddy/Docker optional, installed separately."
 metadata:
   author: ssh-vps-manage contributors
-  version: "1.3.2"
+  version: "1.3.3"
   hermes:
     tags: [ssh, vps, devops, server, security, bbr, ufw, dns, caddy, docker, tc, htb, initcwnd]
 ---
@@ -15,7 +15,7 @@ metadata:
 
 **密钥与端口约定**
 - **每台独立密钥**：新别名由 `add` 自动生成独立 ed25519 密钥 `~/.ssh/vps-keys/<alias>`，该别名块的 `IdentityFile` 指向它；不要让多台机器共用同一把新密钥。已有别名如果已有旧共享密钥（默认 `~/.ssh/vps`，可以用 `VPS_KEY_PATH` 改），会继续兼容使用，建议逐台轮换到独立密钥。
-- **端口不固定**：每台端口记录在 `vps.config` 的 `Port` 字段。`port <alias>` 省略新端口时会在 **20000–29999** 中随机生成（避开 Linux 临时端口池 32768–60999、K8s NodePort 30000–32767 段，以及 20000/2222/2375/2376/2379/2380/25565/27017 这几个常见服务端口），不通会自动回滚。
+- **端口不固定**：每台端口记录在 `vps.config` 的 `Port` 字段。`port <alias>` 省略新端口时会在 **20000–29999** 中随机生成（避开 Linux 临时端口池 32768–60999、K8s NodePort 30000–32767 段，以及 20000/2222/2375/2376/2379/2380/25565/27017 这几个常见服务端口），不通会自动回滚。用户指定 2222 等常见被扫端口时，先提醒其属于常见端口、建议用随机高端口并确认是否坚持，再执行。
 - 新别名 `add` 不带密码时只生成密钥不下发；需要用 `sync-key --password-stdin` 下发，或手动把 `~/.ssh/vps-keys/<alias>.pub` 追加到目标机。同一台机器的多个别名各自有独立密钥，不会互相继承登录权限。
 
 ## 子模块参考
@@ -27,7 +27,7 @@ metadata:
 | SSH 接入、密钥、端口、lock、同步/巡检、深度排障 | 本文件 + 下方专题参考 | `scripts/ssh-vps.sh` |
 | **全新 VPS 初始化全流程**（本地依赖→接入→预检→远端基础工具→lock→port→UFW→DNS→时间→Swap→BBR→initcwnd 32→验收） | `references/vps-initialization.md` | 各步骤配套脚本/参考 |
 | BBR 调优（status / apply / check / revert） | `references/bbr-tuning.md` | `scripts/bbr-tune.sh` |
-| 默认路由 initcwnd 32（初始化默认装，带开机 unit） | `references/vps-initialization.md` 10b | `scripts/initcwnd-tune.sh` |
+| 默认路由 initcwnd 32（默认装，带开机 unit；验收 `initcwnd-tune.sh check` 返回 0、v4/v6 默认路由带 `initcwnd 32 initrwnd 32`、`initcwnd-tune.service` enabled；不改 qdisc/sysctl，不与 BBR/htb 冲突） | `references/vps-initialization.md` 10b | `scripts/initcwnd-tune.sh` |
 | 整机 htb 限速（可选，只建议优化线路） | `references/net-shaping.md` | `scripts/net-limit.sh` |
 | UFW 防火墙规则 | `references/ufw-firewall.md` | — |
 | 混合 DNS、IPv6 开关、IPv4/IPv6 优先 | `references/vps-dns-ipv6.md` | — |
@@ -101,6 +101,7 @@ bash "$VPS_SH" rm <alias>                                            # 仅从本
 ## `lock` / `port` 安全契约
 
 - **先验后改**：两项都会修改远端 `sshd`，脚本强制先跑无复用 `probe_login`，密钥不通立即终止。
+- **`lock` 不改 `PermitRootLogin`**：只关 `PasswordAuthentication` / `KbdInteractiveAuthentication` / `ChallengeResponseAuthentication` 并保持 `PubkeyAuthentication yes`。商家镜像常见 `permitrootlogin yes`，这不算失败：密码/键盘交互认证已全关，root 只能走密钥；验收看 `passwordauthentication no`，`permitrootlogin` 原值照实记录。
 - **远端超时自动回滚**：改配置前备份 `/etc/ssh/sshd_config` 与 `sshd_config.d/`，并挂载限时看门狗（默认 180s，`systemd-run --unit=sshvps-rollback`）；`sshd -t` 预检失败当场还原不重启；重启后必须从本地发起全新无复用登录复验通过，且远端回传 `DISARMED` 确认 `/run/<unit>.armed` 已清除才算完成。解除看门狗失败时脚本会报错退出并拒绝更新本地配置，防止 180s 后远端回滚造成本地与远端端口失步。
 - **改端口前先确认云厂商安全组/外部防火墙已放行新端口**：脚本按“新旧端口并存 → 实测新端口 → 移除旧端口 → 二次复验”执行，失败自动回滚旧端口；支持自动尝试放行 `ufw`/`firewalld`，`nftables` 需手动放行。
 - **商家 NAT 端口映射机器**：外部登录端口与远端 `sshd` 实际监听端口不一致（`info` 可能显示 CGNAT 100.64.x）时，内部端口改动可能让原映射失效。**无公网 IPv6** → 只做 `lock`，内部端口不动；**有公网 IPv6** → 可直接登记 v6 直连并使用随机高端口（双端口并存 → 从 v6 直连新端口复验 → 收单端口），商家 NAT 通道保留为救援口。

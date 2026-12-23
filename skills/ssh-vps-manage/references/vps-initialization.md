@@ -204,7 +204,7 @@ bash "$VPS_SH" connect <alias> 'bash /usr/local/sbin/initcwnd-tune.sh check'
 ```
 
 - 给 IPv4 / IPv6 默认路由设 `initcwnd 32 initrwnd 32`（默认 10 包 → 32 包，约 48KB），只加速新建连接的起步（高 RTT 线路每连接省约 1 个 RTT），不影响吞吐/重传；由 `initcwnd-tune.service`（oneshot）开机重放。
-- 不改 qdisc/sysctl，不与 htb 限速冲突；`initcwnd-tune.sh revert` 可撤。
+- 不改 qdisc/sysctl，不与 BBR/限速冲突；`initcwnd-tune.sh revert` 可撤（撤后 `ip -4/-6 route show default` 应不再带 `initcwnd/initrwnd`，再跑 `check` 返回非 0 / MISMATCH，单元已移除）。
 - 老机补齐同样适用（先只读 `status`；已有 32 的跳过）。
 - 验收：`check` 返回 0；`ip -4 route show default` 与 `ip -6 route show default`（有 v6 时）都带 `initcwnd 32 initrwnd 32`；`systemctl is-enabled initcwnd-tune.service` 为 enabled。
 
@@ -224,7 +224,7 @@ bash "$VPS_SH" connect <alias> 'ufw status verbose; cat /etc/resolv.conf; timeda
 - UFW 是否开启、放行了哪些端口
 - DNS 写入内容与解析验证；IPv6 开关/地址优先状态（没改也写明没动）
 - 时区与同步状态、Swap 大小与 swappiness
-- BBR 是否开启及 `check` 结果；initcwnd 32 是否生效及开机单元状态
+- BBR 是否开启及 `check` 结果；initcwnd 32 是否生效：`initcwnd-tune.sh check` 返回 0、v4/v6 默认路由带 `initcwnd 32 initrwnd 32`、`initcwnd-tune.service` enabled
 - 未做/待用户确认项（云安全组、80/443、后续业务部署等）
 
 

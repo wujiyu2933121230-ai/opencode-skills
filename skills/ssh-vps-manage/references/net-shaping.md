@@ -83,3 +83,4 @@ tc qdisc add dev eth0 parent 1:10 handle 100: fq maxrate Xmbit
 - `remove` 只在 state 记录的网卡上、且 root 仍是本脚本的 `htb 1:` 时才拆 root；state 丢了会直接拒绝，不会误删面板或别的脚本的队列（要清理别人的 htb 用 `remove --force --iface X` 并先看类型）。
 - 限速后 root 变成 `htb 1:` + 子类 `fq maxrate`（保留 BBR pacing）；`apply` 前先看 `status` 的 root qdisc 所有权，与面板 per-user 限速二选一。
 - 影响面：限速同时会把排队点挪到本机，晚高峰更稳、丢包/重传更少；但长期满速下载会被卡在设定值。先在单台试，观察 `tc -s qdisc` 的 dropped/backlog 与 `nstat TcpRetransSegs` 再决定是否铺开。
+- 验收清单：① 先测不限速基线，再测限速值；② 入口实测约 79–100%，不承诺精确；③ `tc -s qdisc` 看 dropped/overlimits/backlog，`nstat -az TcpRetransSegs` 看重传是否上升；④ 验完 `remove` 后复测一次基线，确认回到不限速状态。
