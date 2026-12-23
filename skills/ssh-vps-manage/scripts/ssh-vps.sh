@@ -1008,6 +1008,42 @@ port_cmd() {
     echo "FAIL: key login on port $port failed. Fix key login first (sync-key)." >&2; exit 1
   fi
 
+  echo "[1b/5] Preflight checking native nftables input chains for new port $newport..."
+  if ! { remote_watchdog_lib; cat <<'REMOTE'; } | ssh "${DIRECT_OPTS[@]}" -p "$port" "$user@$host" bash -s -- "$newport"
+NEW_PORT="$1"
+if command -v nft >/dev/null 2>&1; then
+  BLOCKERS=""
+  while IFS= read -r t; do
+    [ -z "$t" ] && continue
+    # UFW / iptables-nft tables are managed by UFW or iptables; check only other native nft tables.
+    case "$t" in
+      "table ip filter"|"table ip6 filter"|"table ip nat"|"table ip6 nat"|"table ip mangle"|"table ip6 mangle"|"table ip raw"|"table ip6 raw"|"table ip security"|"table ip6 security") continue ;;
+    esac
+    spec=${t#table }
+    rules=$($SUDO nft list table $spec 2>/dev/null || true)
+    if printf '%s\n' "$rules" | grep -qE 'hook[[:space:]]+input.*policy[[:space:]]+drop'; then
+      if ! printf '%s\n' "$rules" | grep -qE "dport[[:space:]]+${NEW_PORT}([^0-9]|$)"; then
+        BLOCKERS="${BLOCKERS}${BLOCKERS:+
+}  $t"
+      fi
+    fi
+  done <<EOF
+$($SUDO nft list tables 2>/dev/null || true)
+EOF
+  if [ -n "$BLOCKERS" ]; then
+    echo "ERROR: native nftables input chain with policy drop does not allow new port $NEW_PORT:" >&2
+    printf '%s\n' "$BLOCKERS" >&2
+    echo "Hint: add an accept rule for tcp dport $NEW_PORT to the nftables config and reload, or unify the firewall to UFW (references/ufw-firewall.md)." >&2
+    exit 3
+  fi
+fi
+echo "firewall-preflight-ok"
+REMOTE
+  then
+    echo "FAIL: firewall preflight failed — not changing sshd. Resolve the native nftables rule first (see above)." >&2
+    exit 1
+  fi
+
   echo "[2/5] Arming ${ROLLBACK_TIMEOUT}s watchdog & adding port $newport alongside $port..."
   if ! { remote_watchdog_lib; cat <<'REMOTE'; } | ssh "${DIRECT_OPTS[@]}" -p "$port" "$user@$host" bash -s -- "$port" "$newport" "$ROLLBACK_TIMEOUT"
 set -e
@@ -1044,6 +1080,15 @@ if [ -d /run/systemd/system ] && command -v systemctl >/dev/null 2>&1; then
 else
   service ssh restart 2>/dev/null || service sshd restart 2>/dev/null || true
 fi
+if command -v ufw >/dev/null 2>&1; then
+  ufw delete allow \"$NEW_PORT/tcp\" >/dev/null 2>&1 || true
+  ufw allow \"$OLD_PORT/tcp\" >/dev/null 2>&1 || true
+fi
+if command -v firewall-cmd >/dev/null 2>&1; then
+  firewall-cmd --permanent --remove-port=\"$NEW_PORT/tcp\" >/dev/null 2>&1 || true
+  firewall-cmd --permanent --add-port=\"$OLD_PORT/tcp\" >/dev/null 2>&1 || true
+  firewall-cmd --reload >/dev/null 2>&1 || true
+fi
 rm -f \"/run/${UNIT}.sh\""
 
 arm_watchdog_unit "$UNIT" "$ROLLBACK_SEC" "$ROLLBACK_BODY"
@@ -1058,7 +1103,7 @@ printf '# Managed by ssh-vps (port change)\nPort %s\nPort %s\n' "$OLD_PORT" "$NE
 
 if command -v ufw >/dev/null 2>&1; then $SUDO ufw allow "$NEW_PORT/tcp" >/dev/null 2>&1 || true; fi
 if command -v firewall-cmd >/dev/null 2>&1; then $SUDO firewall-cmd --permanent --add-port="$NEW_PORT/tcp" >/dev/null 2>&1 || true; $SUDO firewall-cmd --reload >/dev/null 2>&1 || true; fi
-command -v nft >/dev/null 2>&1 && echo "NOTE: nftables detected — open port $NEW_PORT in your ruleset manually if needed."
+command -v nft >/dev/null 2>&1 && echo "NOTE: nftables present — preflight passed (no blocking native input drop chain found)."
 
 if ! $SUDO sshd -t 2>"$ERR_TMP"; then
   echo "ERROR: sshd config test failed — restoring:" >&2; cat "$ERR_TMP" >&2
@@ -1077,8 +1122,9 @@ REMOTE
   echo "[3/5] Testing fresh non-multiplexed connection on new port $newport..."
   if ! probe_login "$host" "$user" "$newport" 10 "$jump"; then
     echo "FAIL: cannot reach $host on new port $newport." >&2
-    echo "      Most likely provider security-group/firewall or Ubuntu ssh.socket blocks $newport. Rolling back..." >&2
-    { remote_watchdog_lib; cat <<'REMOTE'; } | ssh "${DIRECT_OPTS[@]}" -p "$port" "$user@$host" bash -s || true
+    echo "      Most likely provider security-group/firewall, native nftables rules, or Ubuntu ssh.socket blocks $newport. Rolling back..." >&2
+    { remote_watchdog_lib; cat <<'REMOTE'; } | ssh "${DIRECT_OPTS[@]}" -p "$port" "$user@$host" bash -s -- "$newport" "$port" || true
+NEW_PORT="$1"; OLD_PORT="${2:-}"
 UNIT="sshvps-port-rollback"
 if [ -f "/run/${UNIT}.sh" ]; then
   $SUDO /bin/sh "/run/${UNIT}.sh"
@@ -1089,6 +1135,15 @@ else
   $SUDO rm -f "$DROPIN_DIR/00-ssh-vps-port.conf"
   $SUDO sshd -t 2>/dev/null && restart_sshd || true
 fi
+if command -v ufw >/dev/null 2>&1; then
+  $SUDO ufw delete allow "$NEW_PORT/tcp" >/dev/null 2>&1 || true
+  [ -n "$OLD_PORT" ] && $SUDO ufw allow "$OLD_PORT/tcp" >/dev/null 2>&1 || true
+fi
+if command -v firewall-cmd >/dev/null 2>&1; then
+  $SUDO firewall-cmd --permanent --remove-port="$NEW_PORT/tcp" >/dev/null 2>&1 || true
+  [ -n "$OLD_PORT" ] && $SUDO firewall-cmd --permanent --add-port="$OLD_PORT/tcp" >/dev/null 2>&1 || true
+  $SUDO firewall-cmd --reload >/dev/null 2>&1 || true
+fi
 stop_watchdog_unit "$UNIT"
 $SUDO rm -f /etc/ssh/sshd_config.ssh-vps-port.bak.* /etc/ssh/.ssh-vps-port-dropin.bak.* 2>/dev/null || true
 echo "rolled back"
@@ -1098,9 +1153,9 @@ REMOTE
   fi
 
   echo "[4/5] New port verified. Removing old port $port..."
-  if ! { remote_watchdog_lib; cat <<'REMOTE'; } | ssh "${DIRECT_OPTS[@]}" -p "$newport" "$user@$host" bash -s -- "$newport"
+  if ! { remote_watchdog_lib; cat <<'REMOTE'; } | ssh "${DIRECT_OPTS[@]}" -p "$newport" "$user@$host" bash -s -- "$port" "$newport"
 set -e
-NEW_PORT="$1"
+OLD_PORT="$1"; NEW_PORT="$2"
 ERR_TMP=$(mktemp)
 trap 'rm -f "$ERR_TMP"' EXIT
 DROPIN_DIR="/etc/ssh/sshd_config.d"
@@ -1109,6 +1164,13 @@ if ! $SUDO sshd -t 2>"$ERR_TMP"; then
   echo "ERROR: sshd config test failed on finalize:" >&2; cat "$ERR_TMP" >&2; exit 1
 fi
 restart_sshd
+if command -v ufw >/dev/null 2>&1; then
+  $SUDO ufw delete allow "$OLD_PORT/tcp" >/dev/null 2>&1 || true
+fi
+if command -v firewall-cmd >/dev/null 2>&1; then
+  $SUDO firewall-cmd --permanent --remove-port="$OLD_PORT/tcp" >/dev/null 2>&1 || true
+  $SUDO firewall-cmd --reload >/dev/null 2>&1 || true
+fi
 echo "finalized"
 REMOTE
   then
