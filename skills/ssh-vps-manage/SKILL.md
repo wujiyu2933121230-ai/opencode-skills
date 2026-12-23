@@ -109,7 +109,7 @@ bash "$VPS_SH" rm <alias>                                            # 仅从本
 - **先验后改**：两项都会修改远端 `sshd`，脚本强制先跑无复用 `probe_login`，密钥不通立即终止。
 - **`lock` 不改 `PermitRootLogin`**：只关 `PasswordAuthentication` / `KbdInteractiveAuthentication` / `ChallengeResponseAuthentication` 并保持 `PubkeyAuthentication yes`。商家镜像常见 `permitrootlogin yes`，这不算失败：密码/键盘交互认证已全关，root 只能走密钥；验收看 `passwordauthentication no`，`permitrootlogin` 原值照实记录。
 - **远端超时自动回滚**：改配置前备份 `/etc/ssh/sshd_config` 与 `sshd_config.d/`，并挂载限时看门狗（默认 180s，`systemd-run --unit=sshvps-rollback`）；`sshd -t` 预检失败当场还原不重启；重启后必须从本地发起全新无复用登录复验通过，且远端回传 `DISARMED` 确认 `/run/<unit>.armed` 已清除才算完成。解除看门狗失败时脚本会报错退出并拒绝更新本地配置，防止 180s 后远端回滚造成本地与远端端口失步。
-- **改端口前先确认云厂商安全组/外部防火墙已放行新端口**：脚本按“新旧端口并存 → 实测新端口 → 移除旧端口 → 二次复验”执行，失败自动回滚旧端口；支持自动尝试放行 `ufw`/`firewalld`，`nftables` 需手动放行。
+- **改端口前先确认云厂商安全组/外部防火墙已放行新端口**：脚本按“新旧端口并存 → 实测新端口 → 移除旧端口 → 二次复验”执行，失败自动回滚旧端口；支持自动尝试放行 `ufw`/`firewalld`，并在切换成功后清理 UFW 旧端口规则。存在原生 `nftables` input drop 链时，`port` 会先预检新端口是否被允许，未放行则提前中止不改 sshd（需手动更新 nft 配置或按 `references/ufw-firewall.md` 统一到 UFW）。
 - **商家 NAT 端口映射机器**：外部登录端口与远端 `sshd` 实际监听端口不一致（`info` 可能显示 CGNAT 100.64.x）时，内部端口改动可能让原映射失效。**无公网 IPv6** → 只做 `lock`，内部端口不动；**有公网 IPv6** → 可直接登记 v6 直连并使用随机高端口（双端口并存 → 从 v6 直连新端口复验 → 收单端口），商家 NAT 通道保留为救援口。
 - **Ubuntu 22.10+ / 24.04 `ssh.socket`**：若启用了 socket activation，`ssh.socket` 可能忽略 `sshd_config.d` 的端口配置；需先 `systemctl disable --now ssh.socket && systemctl enable --now ssh.service`。
 - **`sshd_config.d` 优先级陷阱**：`sshd_config` 顶部 `Include .../sshd_config.d/*.conf`，同一关键字只取最先读到的值。锁密码要直接改写已经在设该关键字的 drop-in（或新建字典序更靠前的文件；仅在后面加新文件无效），并用 `sshd -T` 复核，再用 `PreferredAuthentications=password -o PubkeyAuthentication=no` 实测拿到 `Permission denied (publickey)`。
