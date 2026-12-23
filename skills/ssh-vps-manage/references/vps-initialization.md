@@ -80,11 +80,12 @@ bash "$VPS_SH" connect <alias> 'hostname; grep -E "^(PRETTY_NAME|VERSION_ID)=" /
 bash "$VPS_SH" connect <alias> 'systemd-detect-virt; findmnt -n -o SOURCE /; free -m; df -m /'
 bash "$VPS_SH" connect <alias> 'ip -6 route show default; timedatectl show -p Timezone --value'
 bash "$VPS_SH" connect <alias> 'sshd -T | grep -Ei "^(port|passwordauthentication|permitrootlogin|pubkeyauthentication) "'
-bash "$VPS_SH" connect <alias> 'ufw status verbose 2>&1 || true; command -v ufw || echo ufw-not-installed; iptables -S 2>/dev/null | head -20; nft list ruleset 2>/dev/null | head -20'
+bash "$VPS_SH" connect <alias> 'ufw status verbose 2>&1 || true; command -v ufw || echo ufw-not-installed; systemctl is-enabled ufw nftables firewalld 2>/dev/null || true; iptables -S 2>/dev/null | head -20; nft list tables 2>/dev/null; nft list ruleset 2>/dev/null | head -60'
 ```
 
 - 容器环境（`systemd-detect-virt` 为 `lxc`/`openvz`/`docker`/`containerd`）先停下回报：端口、防火墙、BBR 在容器里行为不同。
 - 已有自定义 iptables/nftables 规则或开着 Docker 的机器不要直接开 UFW，先按 `references/ufw-firewall.md` 向用户说明。
+- **检查防火墙是否多层叠加**：`nft list tables` 若除 `ip filter` / `ip6 filter` 外还有 `inet filter` 等原生表，且含 `hook input ... policy drop`，说明存在独立于 UFW 的防火墙层；必须确认新 SSH/业务端口在该层也放行，或按 `references/ufw-firewall.md` 统一收敛到 UFW。
 - 记下当前 SSH 端口与 `sshd -T` 实际值（含 `permitrootlogin` 现值），后续每一步都以实读为准，不靠猜。
 
 ## 3. 安装远端基础工具（只读预检之后）
@@ -133,7 +134,8 @@ ssh -F ~/.ssh/vps.config -o ControlMaster=no -o ControlPath=none -o BatchMode=ye
 bash "$VPS_SH" port <alias>        # 省略端口 → 随机 20000–29999
 ```
 
-- 执行前必须先向用户确认云安全组/外部防火墙已放行新端口；脚本会自动尝试放行 `ufw`/`firewalld`，`nftables` 需要手动放行。
+- 执行前必须先向用户确认云安全组/外部防火墙已放行新端口；脚本会自动尝试放行 `ufw`/`firewalld`。**若存在原生 nftables input drop 链，`port` 会预检；新端口未在该链放行会提前中止（不改 sshd），先更新 nft 配置/统一到 UFW 再重试。**
+- 切换成功后脚本会自动删除 UFW 中旧 SSH 端口规则，并在看门狗回滚时恢复旧端口规则；仍应按下面验收确认旧端口和旧规则都消失。
 - 外部登录端口与远端 `sshd` 实际监听端口不一致（商家 NAT 映射/CGNAT）时，按 SKILL.md 的两支策略处理，不要强改内部端口。
 
 验收：
@@ -142,11 +144,11 @@ bash "$VPS_SH" port <alias>        # 省略端口 → 随机 20000–29999
 grep -A3 '^Host <alias>$' ~/.ssh/vps.config | grep -E '^[[:space:]]*(HostName|Port|User)'
 # 期望：Port 已更新为新端口（与下一步 sshd -T 的 port 一致）
 bash "$VPS_SH" status <alias>      # 无复用探针：期望 online
-bash "$VPS_SH" connect <alias> 'ss -ltnp | grep sshd; sshd -T | grep -Ei "^port "'
-# 期望：sshd 只在新的随机端口监听，旧端口不再监听
+bash "$VPS_SH" connect <alias> 'ss -ltnp | grep sshd; sshd -T | grep -Ei "^port "; ufw status verbose 2>/dev/null || true'
+# 期望：sshd 只在新的随机端口监听，旧端口不再监听且 UFW 中无旧端口 ALLOW 规则
 ```
 
-- 旧端口是否关闭只看远端 `ss -ltnp | grep sshd`（`ss -ltn | grep sshd` 永远为空，不要据此判断）。
+- 旧端口是否关闭只看远端 `ss -ltnp | grep sshd`（`ss -ltn | grep sshd` 永远为空，不要据此判断）；外部再从本地测一次旧端口不可达。
 
 ## 6. 防火墙（UFW）
 
@@ -158,7 +160,13 @@ bash "$VPS_SH" connect <alias> 'ufw allow <当前SSH端口>/tcp && ufw --force e
 - `<当前SSH端口>` 是上一步换好的新端口（没换端口就是 `sshd -T` 里的 port）。
 - 严格先放行 SSH 端口再 `enable`；只有确定要建站才加 `ufw allow 80,443/tcp`，不预开无关端口。
 - 已有 Docker 或手写 iptables/nftables 的机器别直接开，先回报。
-- 验收：`ufw status verbose` 里 SSH 端口是 ALLOW；另起全新连接 `ssh -F ~/.ssh/vps.config -o ControlMaster=no -o ControlPath=none <alias> true` 成功。
+- **UFW 验收还要确认没有另一层防火墙抢先生效**：
+  ```bash
+  nft list tables 2>/dev/null           # 期望只看到 table ip filter / table ip6 filter
+  systemctl is-enabled nftables.service 2>/dev/null || true   # 期望 masked/disabled；若要用 nftables 则需逐项对齐端口
+  ```
+  若存在原生 `inet filter` / 自定义 input drop 链，按 `references/ufw-firewall.md` 统一到 UFW 或同步放行端口，不能只信 `ufw status`。
+- 验收：`ufw status verbose` 里 SSH 端口是 ALLOW；另起全新连接 `ssh -F ~/.ssh/vps.config -o ControlMaster=no -o ControlPath=none <alias> true` 成功；`failed` 为 0。
 
 ## 7. DNS / IPv6 / 地址优先
 
@@ -213,7 +221,7 @@ bash "$VPS_SH" connect <alias> 'bash /usr/local/sbin/initcwnd-tune.sh check'
 ```bash
 bash "$VPS_SH" status <alias>                    # 期望 online（无复用探针）
 bash "$VPS_SH" connect <alias> 'sshd -T | grep -Ei "^(port|passwordauthentication|kbdinteractiveauthentication|permitrootlogin|pubkeyauthentication) "'
-bash "$VPS_SH" connect <alias> 'ufw status verbose; cat /etc/resolv.conf; timedatectl; swapon --show; free -m'
+bash "$VPS_SH" connect <alias> 'ufw status verbose; nft list tables 2>/dev/null; systemctl is-enabled nftables 2>/dev/null || true; cat /etc/resolv.conf; timedatectl; swapon --show; free -m'
 ```
 
 回报必须写清：
@@ -221,7 +229,7 @@ bash "$VPS_SH" connect <alias> 'ufw status verbose; cat /etc/resolv.conf; timeda
 - 系统版本与内核；别名、IP、端口、登录方式（仅密钥）
 - 基础工具安装结果（本地依赖是否齐全；远端是否无 `missing:` 输出）
 - `sshd -T` 实际生效值（含 `permitrootlogin` 原值照实写）；密码登录被拒的实测结果
-- UFW 是否开启、放行了哪些端口
+- UFW 是否开启、放行了哪些端口；`nft list tables` 是否只剩 UFW 的表、`nftables.service` 是否 masked/disabled（或说明为何保留 nftables 并已同步放行）
 - DNS 写入内容与解析验证；IPv6 开关/地址优先状态（没改也写明没动）
 - 时区与同步状态、Swap 大小与 swappiness
 - BBR 是否开启及 `check` 结果；initcwnd 32 是否生效：`initcwnd-tune.sh check` 返回 0、v4/v6 默认路由带 `initcwnd 32 initrwnd 32`、`initcwnd-tune.service` enabled
@@ -234,6 +242,8 @@ bash "$VPS_SH" connect <alias> 'ufw status verbose; cat /etc/resolv.conf; timeda
 - `/etc/nsswitch.conf` 的 hosts 行含 `resolve` 且 systemd-resolved 在跑时，只按 DNS 一节写 `/etc/resolv.conf` 不会改变解析路径（glibc 走 nss-resolve）；要同步把 `/etc/systemd/resolved.conf` 的 `DNS=` 改成同一组上游并关 `DNSOverTLS`，或去掉 `resolve` 改用 `dns`。
 - 老机器常见旧调优残留：`net-tune-persist` / `bbr-optimize-persist` / `dns-purify-persist` / `initcwnd` / `cpa-sk5-whitelist` / `net-tcp-boot-watch(.timer)` 与 `zzz-bbr-ultimate.conf` / `zzz-local.conf` / `zzz-reserved-ports.conf` / `99-tfo.conf`。先 tar 备份再删；删完 `bbr-tune.sh apply`，`/etc/sysctl.d/` 只留 `zzz-vps-net.conf`。
 - 旧 `.bashrc` 可能仍 source 已删除的 `~/.acme.sh/acme.sh.env`，每次 ssh 都报错；删掉该行。
+- **GCP 实例自定义 hostname 会被覆盖**：`hostnamectl set-hostname` 之外还要停用/覆盖 `/etc/dhcp/dhclient-exit-hooks.d/google_set_hostname` 与 `/usr/lib/networkd-dispatcher/{configured.d,routable.d}/google_hostname.sh`（可在 `/etc/networkd-dispatcher/...` 放同名 no-op 脚本覆盖），同步整理 `/etc/hosts`，最后重启验证；否则重启后会被 metadata hostname 改回 `instance-...`。
+- **apt purge 不要用 `linux-image-6.1*` 这类通配符**：apt 会把 `6.1*` 匹配到 `6.12.x`，可能误删备用/正在运行的内核。清理旧内核时按 `dpkg -l 'linux-image*'` 列出完整包名后精确点名 purge。
 
 ## 严禁事项
 
