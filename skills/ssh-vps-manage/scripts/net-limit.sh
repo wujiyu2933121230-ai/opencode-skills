@@ -25,6 +25,7 @@ IG_CLASS=2:11
 IG_FQ=200:
 IFB=ifb0
 IFB_CREATED=0
+OLD_STATE_BACKUP=""
 
 die() { printf 'ng: %s\n' "$*" >&2; exit 1; }
 fail() { printf 'ng: %s\n' "$*" >&2; return 1; }
@@ -44,7 +45,8 @@ root_qdisc_line() {
 root_qdisc_type() { root_qdisc_line "$1" | awk '{print $2}'; }
 root_qdisc_handle() { root_qdisc_line "$1" | awk '{print $3}'; }
 
-state_get() { [ -f "$STATE" ] && awk -F= -v k="$1" '$1==k{print $2}' "$STATE" 2>/dev/null; }
+state_field() { [ -f "$1" ] && awk -F= -v k="$2" '$1==k{print $2}' "$1" 2>/dev/null; }
+state_get() { state_field "$STATE" "$1"; }
 
 is_owned() { # $1=dev：state 记录的网卡一致，且 root 仍是本脚本的 htb 1:
     [ "$(state_get IFACE)" = "$1" ] || return 1
@@ -133,6 +135,39 @@ remove_owned() {  # 按 state 拆除本脚本的限速（state 文件保留，�
     [ "$root_cleaned" = 1 ] || return 2
 }
 
+rollback_apply() {  # $1=dev $2=本次尝试的入口值；清掉半成品并恢复旧 state 配置（若有）
+    local dev=$1 attempted_ing=${2:-}
+    local old_iface old_rate old_burst old_ing
+    tc qdisc del dev "$dev" handle ffff: ingress >/dev/null 2>&1 || true
+    tc qdisc del dev "$dev" root >/dev/null 2>&1 || true
+    tc qdisc replace dev "$dev" root fq >/dev/null 2>&1 || true
+    if [ -n "$attempted_ing" ]; then
+        IFB_CREATED=1
+        cleanup_ingress "$dev"
+        IFB_CREATED=0
+    fi
+    if [ -n "${OLD_STATE_BACKUP:-}" ] && [ -f "$OLD_STATE_BACKUP" ]; then
+        old_iface=$(state_field "$OLD_STATE_BACKUP" IFACE)
+        old_rate=$(state_field "$OLD_STATE_BACKUP" RATE)
+        old_burst=$(state_field "$OLD_STATE_BACKUP" BURST)
+        old_ing=$(state_field "$OLD_STATE_BACKUP" INGRESS)
+        if [ "$old_iface" = "$dev" ] && [ -n "$old_rate" ]; then
+            if apply_egress "$old_iface" "$old_rate" "${old_burst:-$(burst_for "$old_rate")}"; then
+                if [ -n "$old_ing" ]; then
+                    apply_ingress "$old_iface" "$old_ing" "$(burst_for "$old_ing")" \
+                        || say "warn: 旧入口限速恢复失败"
+                fi
+            else
+                say "warn: 旧出口限速恢复失败"
+            fi
+        fi
+        cp -p "$OLD_STATE_BACKUP" "$STATE" 2>/dev/null || true
+        rm -f "$OLD_STATE_BACKUP"
+    else
+        rm -f "$STATE"
+    fi
+}
+
 install_unit() {
     local self
     self=$(readlink -f "$0") || return 1
@@ -194,16 +229,21 @@ apply)
     esac
 
     prev_ing=$(state_get INGRESS)
+    OLD_STATE_BACKUP=""
+    if [ -f "$STATE" ]; then
+        OLD_STATE_BACKUP="$STATE.old.$$"
+        cp -p "$STATE" "$OLD_STATE_BACKUP" 2>/dev/null || OLD_STATE_BACKUP=""
+    fi
 
     if ! apply_egress "$IFACE" "$RATE" "$BURST"; then
+        rollback_apply "$IFACE" ""
         die "出口限速安装失败"
     fi
     ib=""
     if [ -n "$INGRESS" ]; then
         if ! apply_ingress "$IFACE" "$INGRESS" "$(burst_for "$INGRESS")"; then
-            tc qdisc del dev "$IFACE" root >/dev/null 2>&1 || true
-            tc qdisc replace dev "$IFACE" root fq >/dev/null 2>&1 || true
-            die "入口限速安装失败，已回滚出口 htb"
+            rollback_apply "$IFACE" "$INGRESS"
+            die "入口限速安装失败，已回滚"
         fi
         ib=$INGRESS
     elif [ -n "${prev_ing:-}" ]; then
@@ -213,23 +253,22 @@ apply)
         IFB_CREATED=0
     fi
 
-    mkdir -p "$STATE_DIR" || { tc qdisc del dev "$IFACE" root >/dev/null 2>&1 || true; die "创建 $STATE_DIR 失败"; }
+    mkdir -p "$STATE_DIR" || { rollback_apply "$IFACE" "$ib"; die "创建 $STATE_DIR 失败"; }
     tmp="$STATE.tmp.$$"
     {
         printf 'IFACE=%s\nRATE=%s\nBURST=%s\nINGRESS=%s\n' "$IFACE" "$RATE" "$BURST" "$ib"
     } > "$tmp" && mv -f "$tmp" "$STATE" || {
         rm -f "$tmp"
-        tc qdisc del dev "$IFACE" root >/dev/null 2>&1 || true
-        tc qdisc replace dev "$IFACE" root fq >/dev/null 2>&1 || true
+        rollback_apply "$IFACE" "$ib"
         die "写入状态文件失败，已回滚限速"
     }
 
     if ! install_unit; then
-        remove_owned || true
-        rm -f "$STATE"
+        rollback_apply "$IFACE" "$ib"
         die "安装开机单元失败，已回滚限速"
     fi
 
+    rm -f "${OLD_STATE_BACKUP:-}" 2>/dev/null || true
     eg=$(tc -s qdisc show dev "$IFACE" | awk '/qdisc htb/{print "htb ok"; exit}')
     say "已限速：${IFACE} 出口 ${RATE}Mbps（burst ${BURST}KB，fq maxrate）${ib:+，入口 ${ib}Mbps}"
     tc class show dev "$IFACE" | sed 's/^/  /'
